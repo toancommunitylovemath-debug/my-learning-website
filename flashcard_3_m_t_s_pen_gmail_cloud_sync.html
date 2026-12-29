@@ -1,0 +1,3900 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Flashcard 3 Mặt – S Pen</title>
+  <style>
+    /* ==================== DESIGN TOKENS: AMOLED DARK (MẶC ĐỊNH) & LIGHT ==================== */
+    :root {
+      --app-h: 100dvh;
+
+      --bg-app: #000000;
+      --bg-bar: #0c0f14;
+      --bg-card: #111318;
+      --bg-card-next: #0b0e14;
+      --bg-elevated: #181b22;
+      --bg-chip: #222735;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #262b36;
+      --border-soft: #1b202b;
+
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-border: rgba(56, 189, 248, 0.55);
+
+      --front: #38bdf8;
+      --front-soft: rgba(56, 189, 248, 0.14);
+      --front-border: rgba(56, 189, 248, 0.52);
+
+      --middle: #818cf8;
+      --middle-soft: rgba(129, 140, 248, 0.14);
+      --middle-border: rgba(129, 140, 248, 0.52);
+
+      --draft: #14b8a6;
+      --draft-soft: rgba(20, 184, 166, 0.14);
+      --draft-border: rgba(45, 212, 191, 0.52);
+
+      --forgot: #f43f5e;
+      --forgot-soft: rgba(244, 63, 94, 0.16);
+      --known: #10b981;
+      --known-soft: rgba(16, 185, 129, 0.16);
+      --warn: #f59e0b;
+
+      --paper-bg: #080a0f;
+      --paper-line: rgba(148, 163, 184, 0.16);
+      --paper-dot: rgba(148, 163, 184, 0.30);
+      --ink-auto: #f1f5f9;
+
+      --checker-a: #181b22;
+      --checker-b: #212633;
+
+      --shadow-card: 0 20px 44px -14px rgba(0, 0, 0, 0.94);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    html[data-theme="light"] {
+      --bg-app: #eef2f7;
+      --bg-bar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-next: #f5f8fc;
+      --bg-elevated: #f1f5f9;
+      --bg-chip: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #516178;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.11);
+      --accent-border: rgba(2, 132, 199, 0.45);
+
+      --front: #0284c7;
+      --front-soft: rgba(2, 132, 199, 0.11);
+      --front-border: rgba(2, 132, 199, 0.48);
+
+      --middle: #4f46e5;
+      --middle-soft: rgba(79, 70, 229, 0.11);
+      --middle-border: rgba(79, 70, 229, 0.48);
+
+      --draft: #0d9488;
+      --draft-soft: rgba(13, 148, 136, 0.11);
+      --draft-border: rgba(13, 148, 136, 0.5);
+
+      --paper-bg: #ffffff;
+      --paper-line: rgba(71, 85, 105, 0.18);
+      --paper-dot: rgba(71, 85, 105, 0.35);
+      --ink-auto: #0f172a;
+
+      --checker-a: #f1f5f9;
+      --checker-b: #e2e8f0;
+
+      --shadow-card: 0 14px 32px -12px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: var(--app-h, 100dvh);
+      max-height: var(--app-h, 100dvh);
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-main);
+    }
+
+    button, select, input, textarea { font-family: inherit; color: inherit; }
+    button, input, textarea, select, [data-no-flip] { touch-action: manipulation; }
+
+    button { border: none; background: transparent; padding: 0; cursor: pointer; }
+    button:active { transform: scale(0.95); }
+    button:disabled { opacity: 0.34; cursor: not-allowed; }
+
+    /* ==================== APP SHELL (ZERO-SCROLL) ==================== */
+    .app-shell {
+      width: 100%;
+      height: var(--app-h, 100dvh);
+      max-height: var(--app-h, 100dvh);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      overscroll-behavior: none;
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    /* 1. HEADER (~44px) */
+    .app-header {
+      height: 44px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 0 10px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .crumb-btn {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+      overflow: hidden;
+    }
+    .crumb-btn .crumb-icon { flex-shrink: 0; font-size: 14px; }
+    .crumb-btn .crumb-text {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .crumb-btn .crumb-caret { flex-shrink: 0; font-size: 10px; color: var(--text-muted); }
+
+    .hdr-btns { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .icon-btn {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+    .icon-btn.primary {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+      font-weight: 900;
+      font-size: 17px;
+    }
+
+    /* NÚT TÀI KHOẢN / ĐỒNG BỘ GMAIL */
+    .account-btn {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+      flex-shrink: 0;
+    }
+    .account-btn img {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      object-fit: cover;
+      display: block;
+    }
+    .account-initials {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .sync-dot {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--bg-bar);
+      background: #64748b; /* Xám: Khách / Cục bộ */
+    }
+    .sync-dot.synced { background: #10b981; }
+    .sync-dot.syncing { background: #f59e0b; animation: pulseDot 0.9s infinite alternate; }
+    .sync-dot.error { background: #f43f5e; }
+    @keyframes pulseDot {
+      from { transform: scale(0.85); opacity: 0.65; }
+      to   { transform: scale(1.22); opacity: 1; }
+    }
+
+    /* 2. FILTER BAR (~32px) */
+    .filter-bar {
+      height: 32px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 0 10px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .filter-strip { display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+    .filter-strip::-webkit-scrollbar { display: none; }
+
+    .filter-pill {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .filter-pill.active-all { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+    .filter-pill.active-unremembered { color: var(--forgot); background: var(--forgot-soft); border-color: rgba(244, 63, 94, 0.55); }
+    .filter-pill.active-remembered { color: var(--known); background: var(--known-soft); border-color: rgba(16, 185, 129, 0.55); }
+
+    .meta-counter {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-muted);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .streak-chip { color: #fb923c; }
+
+    /* 3. STEPPER 3 MẶT (~28px) */
+    .stepper-bar {
+      height: 28px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 10px;
+      background: var(--bg-app);
+    }
+
+    .step-pill {
+      height: 21px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .step-pill.active-0 { color: var(--front); background: var(--front-soft); border-color: var(--front-border); }
+    .step-pill.active-1 { color: var(--middle); background: var(--middle-soft); border-color: var(--middle-border); }
+    .step-pill.active-2 { color: var(--draft); background: var(--draft-soft); border-color: var(--draft-border); }
+
+    /* 4. WORKSPACE & CARD STAGE */
+    .workspace { flex: 1; min-height: 0; display: flex; gap: 10px; overflow: hidden; position: relative; }
+
+    .card-stage {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      padding: 6px 12px;
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      perspective: 1400px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+    }
+
+    .split-draft-pane { display: none; flex: 1; min-width: 0; min-height: 0; padding: 6px 12px 6px 0; }
+    .workspace.split-view .split-draft-pane { display: flex; flex-direction: column; }
+    @media (max-width: 720px) {
+      .workspace.split-view { flex-direction: column; gap: 0; }
+      .workspace.split-view .card-stage { flex: 0.96; padding: 4px 12px; }
+      .workspace.split-view .split-draft-pane { flex: 1.04; padding: 2px 12px 6px; }
+    }
+
+    .stage-inner { position: relative; width: 100%; height: 100%; min-height: 0; }
+
+    .card-stack-next {
+      position: absolute;
+      inset: 0;
+      background: var(--bg-card-next);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+      transform: scale(0.94) translate3d(0, 10px, 0);
+      opacity: 0.45;
+      z-index: 1;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+    .peek-tag { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; margin-bottom: 8px; }
+    .peek-text { font-size: clamp(16px, 4.4vw, 24px); font-weight: 800; color: var(--text-muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* THẺ CHÍNH (#activeCard) */
+    .card-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border-radius: 20px;
+      background: var(--bg-card);
+      border: 2px solid var(--front-border);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      z-index: 2;
+      will-change: transform, opacity;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+    }
+    .card-shell.face-0 { border-color: var(--front-border); }
+    .card-shell.face-1 { border-color: var(--middle-border); }
+    .card-shell.face-2 { border-color: var(--draft-border); }
+
+    @keyframes flipOut {
+      from { transform: rotateY(0deg) scale(1); opacity: 1; }
+      to   { transform: rotateY(-78deg) scale(0.96); opacity: 0.28; }
+    }
+    @keyframes flipIn {
+      from { transform: rotateY(78deg) scale(0.96); opacity: 0.28; }
+      to   { transform: rotateY(0deg) scale(1); opacity: 1; }
+    }
+    .anim-flip-out { animation: flipOut 0.1s ease-in; }
+    .anim-flip-in  { animation: flipIn 0.11s ease-out; }
+
+    .swipe-tint, .swipe-edge-glow, .swipe-stamp { pointer-events: none; }
+    .swipe-tint { position: absolute; inset: 0; z-index: 40; opacity: 0; }
+    .swipe-tint.left { background: linear-gradient(135deg, transparent 18%, rgba(244, 63, 94, 0.34) 100%); }
+    .swipe-tint.right { background: linear-gradient(225deg, transparent 18%, rgba(16, 185, 129, 0.34) 100%); }
+    .swipe-edge-glow { position: absolute; inset: 0; border-radius: 20px; z-index: 41; opacity: 0; box-shadow: inset 0 0 28px transparent; }
+    .swipe-stamp {
+      position: absolute;
+      top: 18px;
+      z-index: 45;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 3px solid;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      text-align: center;
+      opacity: 0;
+      backdrop-filter: blur(4px);
+    }
+    .stamp-known { left: 14px; color: var(--known); border-color: var(--known); background: rgba(16, 185, 129, 0.18); transform: rotate(-12deg) scale(0.76); }
+    .stamp-forgot { right: 14px; color: var(--forgot); border-color: var(--forgot); background: rgba(244, 63, 94, 0.18); transform: rotate(12deg) scale(0.76); }
+
+    .card-face {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: var(--bg-card);
+      display: none;
+      pointer-events: none;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+    }
+    .card-face.is-active { display: flex; pointer-events: auto; }
+    .face-pad { padding: 10px 13px 8px; }
+
+    .face-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; margin-bottom: 6px; }
+    .tag-group { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+
+    .card-tag {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 165px;
+    }
+    .tag-front { color: var(--front); background: var(--front-soft); }
+    .tag-middle { color: var(--middle); background: var(--middle-soft); }
+    .tag-deck-origin {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--bg-chip);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 110px;
+    }
+
+    .status-chip { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+    .st-new { color: var(--text-muted); background: var(--bg-chip); }
+    .st-unremembered { color: var(--forgot); background: var(--forgot-soft); }
+    .st-remembered { color: var(--known); background: var(--known-soft); }
+
+    .face-hdr-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .mini-act-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .face-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      overflow: hidden;
+      position: relative;
+      width: 100%;
+    }
+
+    .card-img-box {
+      position: relative;
+      width: 100%;
+      flex: 1 1 0%;
+      min-height: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: var(--checker-b);
+      border: 1px solid var(--border-soft);
+    }
+    .card-img-box.with-text { flex: 1.45 1 0%; max-height: 60%; }
+    .card-img-box.image-only { flex: 1 1 100%; max-height: 100%; }
+    .card-img-box img {
+      width: 100%; height: 100%; max-height: 100%;
+      object-fit: contain; display: block;
+      pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
+    }
+
+    .zoom-fab {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+      z-index: 6;
+    }
+
+    .face-text-zone {
+      width: 100%;
+      flex-shrink: 1;
+      min-height: 0;
+      max-height: 100%;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 2px;
+    }
+    .face-text-zone.has-img { max-height: 40%; flex-shrink: 0; }
+
+    .front-title { font-size: clamp(17px, 4.8vw, 29px); font-weight: 800; line-height: 1.3; white-space: pre-line; word-break: break-word; }
+    .front-title.with-img { font-size: clamp(14.5px, 3.8vw, 20px); }
+    .front-title.is-hanzi { font-size: clamp(44px, 12.5vw, 72px); line-height: 1.08; }
+    .front-title.is-hanzi.with-img { font-size: clamp(32px, 8vw, 46px); }
+    .front-note { font-size: clamp(12.5px, 3.2vw, 15.5px); font-weight: 600; color: var(--accent); white-space: pre-line; }
+
+    .mid-answer { font-size: clamp(17px, 4.6vw, 25px); font-weight: 800; color: var(--known); line-height: 1.28; white-space: pre-line; }
+    .mid-answer.with-img { font-size: clamp(14.5px, 3.8vw, 19px); }
+    .mid-detail {
+      width: 100%;
+      max-width: 580px;
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--middle-border);
+      font-size: clamp(12px, 3vw, 13.5px);
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .sm2-mini { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
+    .sm2-meta { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; color: var(--text-muted); }
+    .sm2-track { width: 100%; height: 4px; border-radius: 999px; background: var(--bg-chip); overflow: hidden; }
+    .sm2-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--known)); }
+
+    .face-footer { flex-shrink: 0; text-align: center; font-size: 10px; font-weight: 600; color: var(--text-muted); opacity: 0.78; padding-top: 5px; }
+
+    /* ==================== MẶT NHÁP S PEN ==================== */
+    .draft-module { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--bg-card); overflow: hidden; }
+    .split-draft-pane .draft-module { border-radius: 20px; border: 2px solid var(--draft-border); box-shadow: var(--shadow-card); }
+
+    .draft-toolbar {
+      flex-shrink: 0;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 7px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--draft-border);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .draft-toolbar::-webkit-scrollbar { display: none; }
+
+    .color-dot { flex-shrink: 0; width: 19px; height: 19px; border-radius: 50%; border: 2px solid var(--border); }
+    .color-dot.active { border-color: var(--text-main); transform: scale(1.16); }
+
+    .tb-btn {
+      flex-shrink: 0;
+      height: 26px;
+      min-width: 26px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .tb-btn.active { background: var(--draft); border-color: var(--draft); color: #042f2e; }
+    .tb-btn.mouse-on { background: var(--warn); border-color: var(--warn); color: #1c1917; }
+    .tb-btn.back-front { background: var(--front-soft); border-color: var(--front-border); color: var(--front); }
+    .tb-sep { width: 1px; height: 16px; background: var(--border); flex-shrink: 0; margin: 0 1px; }
+
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: var(--paper-bg);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-user-drag: none;
+    }
+    .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #paperCanvas { z-index: 1; pointer-events: none; }
+    #draftCanvas { z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; cursor: crosshair; }
+
+    .pen-hover-cursor {
+      position: absolute;
+      z-index: 5;
+      border-radius: 50%;
+      border: 1.5px solid var(--draft);
+      background: rgba(20, 184, 166, 0.22);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      display: none;
+    }
+
+    .canvas-empty-hint {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      opacity: 0.45;
+      pointer-events: none;
+      line-height: 1.45;
+    }
+
+    .draft-footer {
+      flex-shrink: 0;
+      height: 23px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--draft);
+      background: var(--draft-soft);
+      border-top: 1px solid var(--draft-border);
+      padding: 0 8px;
+      pointer-events: none;
+    }
+
+    .done-state {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-card);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    /* 5. THANH ĐIỀU KHIỂN ĐÁY */
+    .bottom-bar {
+      flex-shrink: 0;
+      min-height: 54px;
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+      background: var(--bg-bar);
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .eval-btn {
+      flex: 1;
+      height: 40px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: 1.5px solid;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .btn-forgot { color: var(--forgot); background: var(--forgot-soft); border-color: rgba(244, 63, 94, 0.48); }
+    .btn-forgot.lit { background: var(--forgot); color: #fff; box-shadow: 0 0 18px rgba(244, 63, 94, 0.65); transform: scale(1.03); }
+    .btn-known { color: var(--known); background: var(--known-soft); border-color: rgba(16, 185, 129, 0.48); }
+    .btn-known.lit { background: var(--known); color: #022c22; box-shadow: 0 0 18px rgba(16, 185, 129, 0.65); transform: scale(1.03); }
+
+    .flip-main-btn {
+      height: 40px;
+      min-width: 96px;
+      padding: 0 10px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* FX CANVAS & SHOCK RING */
+    #fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 95; }
+    .shock-ring {
+      position: fixed;
+      left: -36px;
+      top: 50%;
+      width: 110px;
+      height: 110px;
+      margin-top: -55px;
+      border-radius: 50%;
+      border: 4px solid rgba(244, 63, 94, 0.85);
+      pointer-events: none;
+      z-index: 90;
+      animation: shockExp 0.4s ease-out;
+    }
+    @keyframes shockExp { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(2.9); opacity: 0; } }
+
+    /* ZEN MODE */
+    body.zen-mode .app-header, body.zen-mode .filter-bar, body.zen-mode .stepper-bar { display: none; }
+    .zen-exit {
+      display: none;
+      position: fixed;
+      top: calc(8px + env(safe-area-inset-top));
+      right: 12px;
+      z-index: 65;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--text-main);
+      color: var(--bg-app);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    body.zen-mode .zen-exit { display: inline-flex; align-items: center; }
+
+    /* ==================== MODAL CHUNG ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(5px);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; padding: 14px; } }
+    #subModalBackdrop { z-index: 130; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 680px;
+      max-height: 92dvh;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    @media (min-width: 640px) { .modal-box { border-radius: 22px; } }
+
+    .modal-hdr {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      background: var(--bg-card);
+    }
+    .modal-hdr h3 { margin: 0; font-size: 15px; font-weight: 800; }
+
+    .modal-body {
+      padding: 12px 14px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border-soft);
+      background: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    /* BREADCRUMB THƯ VIỆN 3 CẤP */
+    .lib-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 14px;
+      background: var(--bg-bar);
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 12px;
+      font-weight: 700;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .lib-breadcrumb::-webkit-scrollbar { display: none; }
+    .bc-item { padding: 4px 8px; border-radius: 8px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+    .bc-item.current { color: var(--accent); background: var(--accent-soft); }
+    .bc-sep { color: var(--text-muted); opacity: 0.5; flex-shrink: 0; }
+
+    .lib-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .lib-search {
+      flex: 1;
+      min-width: 140px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      outline: none;
+    }
+    .lib-search:focus { border-color: var(--accent); }
+
+    /* CARD TẬP THẺ & BỘ THẺ */
+    .entity-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      position: relative;
+      overflow: hidden;
+    }
+    .entity-card.has-accent { border-left: 4px solid var(--card-accent, var(--accent)); }
+    .entity-top { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+    .entity-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    .entity-main { flex: 1; min-width: 0; }
+    .entity-title { font-size: 14.5px; font-weight: 800; line-height: 1.25; }
+    .entity-desc { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .entity-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 10.5px; font-weight: 700; }
+    .stat-badge { padding: 2px 7px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-soft); color: var(--text-muted); }
+    .stat-badge.bad { color: var(--forgot); background: var(--forgot-soft); border-color: rgba(244, 63, 94, 0.35); }
+    .stat-badge.ok { color: var(--known); background: var(--known-soft); border-color: rgba(16, 185, 129, 0.35); }
+
+    .prog-track { width: 100%; height: 5px; border-radius: 999px; background: var(--bg-card); overflow: hidden; }
+    .prog-fill { height: 100%; border-radius: 999px; background: var(--known); transition: width 0.25s ease; }
+
+    .entity-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .act-chip {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .act-chip.play { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .act-chip.danger { color: var(--forgot); border-color: rgba(244, 63, 94, 0.4); }
+
+    /* LIST ROW THẺ */
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+    }
+    .row-thumbs { display: flex; gap: 4px; flex-shrink: 0; }
+    .thumb-box {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      flex-shrink: 0;
+    }
+    .thumb-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-badge { position: absolute; bottom: 1px; right: 1px; font-size: 8px; font-weight: 900; padding: 1px 3px; border-radius: 4px; background: rgba(0, 0, 0, 0.78); color: #fff; }
+    .list-row-main { min-width: 0; flex: 1; }
+    .list-row-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-row-sub { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+    .row-btns { display: flex; gap: 4px; flex-shrink: 0; }
+
+    /* FORM CONTROLS */
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      font-size: 13px;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--accent); }
+    .field textarea { min-height: 54px; resize: vertical; }
+
+    .emoji-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .emoji-opt { width: 38px; height: 38px; border-radius: 10px; background: var(--bg-elevated); border: 1.5px solid var(--border-soft); font-size: 19px; display: inline-flex; align-items: center; justify-content: center; }
+    .emoji-opt.active { border-color: var(--accent); background: var(--accent-soft); }
+
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .swatch-opt { width: 30px; height: 30px; border-radius: 50%; border: 2.5px solid transparent; }
+    .swatch-opt.active { border-color: var(--text-main); transform: scale(1.12); }
+
+    /* AUTH & GOOGLE BUTTON */
+    .google-btn {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      font-size: 13.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+    .profile-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+    .profile-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      border: 2px solid var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--accent);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .sync-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .sync-stat-box {
+      padding: 8px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      text-align: center;
+    }
+    .sync-stat-box strong { display: block; font-size: 15px; font-weight: 800; color: var(--accent); }
+    .sync-stat-box span { font-size: 10px; color: var(--text-muted); font-weight: 600; }
+
+    .info-banner {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    .warn-banner {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      font-size: 11.5px;
+      line-height: 1.45;
+    }
+    details.adv-box {
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 8px 10px;
+      background: var(--bg-elevated);
+    }
+    details.adv-box summary {
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    /* DROPZONE ẢNH */
+    .side-editor-box { padding: 10px 12px; border-radius: 14px; background: var(--bg-elevated); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .side-editor-box.front { border-left: 3px solid var(--front); }
+    .side-editor-box.back  { border-left: 3px solid var(--middle); }
+    .side-editor-title { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 800; }
+    .side-editor-box.front .side-editor-title { color: var(--front); }
+    .side-editor-box.back  .side-editor-title { color: var(--middle); }
+
+    .dropzone { border: 1.5px dashed var(--border); border-radius: 12px; padding: 10px; background: var(--bg-card); display: flex; flex-direction: column; gap: 8px; }
+    .dropzone.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone.paste-target { border-color: var(--accent-border); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .dz-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .dz-btn { height: 32px; padding: 0 10px; border-radius: 8px; background: var(--bg-elevated); border: 1px solid var(--border); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+    .dz-btn.danger { color: var(--forgot); border-color: rgba(244, 63, 94, 0.4); }
+    .dz-hint { font-size: 10.5px; color: var(--text-muted); }
+    .dz-preview-wrap {
+      position: relative; width: 100%; height: 120px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      background:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%);
+      background-size: 14px 14px;
+      background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+      background-color: var(--checker-b);
+    }
+    .dz-preview-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .dz-meta { font-size: 10.5px; color: var(--text-muted); font-weight: 600; }
+
+    .btn-primary {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: #04131c;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-secondary {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-danger {
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 11px;
+      background: var(--forgot);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+    }
+    .setting-row strong { font-size: 13px; display: block; }
+    .setting-row small { font-size: 11px; color: var(--text-muted); }
+
+    /* ==================== LIGHTBOX ==================== */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.94);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      touch-action: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .lightbox.open { display: flex; }
+    .lb-hdr { height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; background: rgba(17, 19, 24, 0.88); border-bottom: 1px solid rgba(255, 255, 255, 0.1); color: #f8fafc; }
+    .lb-tools { display: flex; align-items: center; gap: 6px; }
+    .lb-btn { height: 34px; min-width: 34px; padding: 0 10px; border-radius: 9px; background: rgba(255, 255, 255, 0.12); color: #f8fafc; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .lb-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: grab; }
+    .lb-stage img { max-width: 96%; max-height: 96%; object-fit: contain; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform; }
+
+    /* TOAST */
+    .toast {
+      position: fixed;
+      bottom: calc(64px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(17, 20, 28, 0.97);
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 250;
+      max-width: 92vw;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    .toast-undo { color: var(--accent); font-weight: 800; font-size: 11.5px; padding: 4px 8px; border-radius: 7px; background: var(--accent-soft); white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas id="fxCanvas"></canvas>
+  <button id="btnExitZen" class="zen-exit">✕ Thoát Zen</button>
+
+  <div class="app-shell">
+    <!-- 1. HEADER (~44px) -->
+    <header class="app-header">
+      <button id="btnOpenLibrary" class="crumb-btn" title="Mở Thư viện 3 cấp (Tập thẻ → Bộ thẻ → Thẻ)">
+        <span id="hdrCrumbIcon" class="crumb-icon">🩺</span>
+        <span id="hdrCrumbText" class="crumb-text">Y khoa Lâm sàng ▸ Tim mạch &amp; ECG</span>
+        <span class="crumb-caret">▾</span>
+      </button>
+      <div class="hdr-btns">
+        <button id="btnQuickAdd" class="icon-btn primary" title="Tạo thẻ mới">＋</button>
+        <button id="btnUndoSwipe" class="icon-btn" title="Hoàn tác (Ctrl+Z)" disabled>↶</button>
+        <button id="btnAccount" class="account-btn" title="Tài khoản Gmail &amp; Đồng bộ đám mây">
+          <span id="accAvatarWrap" class="account-initials">☁</span>
+          <span id="syncDot" class="sync-dot" title="Lưu cục bộ"></span>
+        </button>
+        <button id="btnSettings" class="icon-btn" title="Cài đặt, Chế độ xem &amp; Sao lưu">⚙</button>
+      </div>
+    </header>
+
+    <!-- 2. FILTER BAR (~32px) -->
+    <div class="filter-bar">
+      <div class="filter-strip">
+        <button class="filter-pill active-all" data-filter="all">Tất cả (<span id="cntAll">0</span>)</button>
+        <button class="filter-pill" data-filter="unremembered">Chưa nhớ (<span id="cntUnrem">0</span>)</button>
+        <button class="filter-pill" data-filter="remembered">Đã nhớ (<span id="cntRem">0</span>)</button>
+      </div>
+      <div class="meta-counter">
+        <span id="cardCounter">0/0</span>
+        <span class="streak-chip" id="streakLabel">🔥 0</span>
+      </div>
+    </div>
+
+    <!-- 3. STEPPER 3 MẶT (~28px) -->
+    <nav class="stepper-bar">
+      <button class="step-pill active-0" data-face="0">Trước</button>
+      <button class="step-pill" data-face="1">Giữa</button>
+      <button class="step-pill" data-face="2" id="stepDraftBtn">Nháp</button>
+    </nav>
+
+    <!-- 4. WORKSPACE -->
+    <main id="workspace" class="workspace">
+      <section class="card-stage" id="cardStage">
+        <div class="stage-inner">
+          <div id="cardStackNext" class="card-stack-next" style="display:none;">
+            <div class="peek-tag" id="peekTag">Thẻ kế tiếp</div>
+            <div class="peek-text" id="peekText"></div>
+          </div>
+
+          <div id="activeCard" class="card-shell face-0">
+            <div id="tintLeft" class="swipe-tint left"></div>
+            <div id="tintRight" class="swipe-tint right"></div>
+            <div id="edgeGlow" class="swipe-edge-glow"></div>
+            <div id="stampKnown" class="swipe-stamp stamp-known">✓ ĐÃ NHỚ</div>
+            <div id="stampForgot" class="swipe-stamp stamp-forgot">✗ CHƯA NHỚ</div>
+
+            <!-- MẶT TRƯỚC (face 0) -->
+            <div id="face0" class="card-face face-pad is-active">
+              <div class="face-header">
+                <div class="tag-group">
+                  <span id="frontTag" class="card-tag tag-front">Mặt trước</span>
+                  <span id="frontDeckChip" class="tag-deck-origin" style="display:none;"></span>
+                  <span id="frontStatus" class="status-chip st-new">Mới</span>
+                </div>
+                <div class="face-hdr-actions">
+                  <button id="btnEditCard0" class="mini-act-btn" data-no-flip="true" title="Sửa thẻ">✎</button>
+                  <button id="btnSpeak0" class="mini-act-btn" data-no-flip="true" title="Phát âm TTS">🔊</button>
+                </div>
+              </div>
+              <div class="face-body">
+                <div id="frontImgBox" class="card-img-box" style="display:none;">
+                  <img id="frontImgEl" alt="Ảnh mặt trước" draggable="false" />
+                  <button id="btnZoomFront" class="zoom-fab" data-no-flip="true" title="Phóng to ảnh">🔍</button>
+                </div>
+                <div id="content0" class="face-text-zone">
+                  <div id="frontTitle" class="front-title"></div>
+                  <div id="frontNoteEl" class="front-note" style="display:none;"></div>
+                </div>
+              </div>
+              <div class="face-footer">Chạm → Mặt giữa • Kéo ← Chưa nhớ | Nhớ →</div>
+            </div>
+
+            <!-- MẶT GIỮA / ĐÁP ÁN (face 1) -->
+            <div id="face1" class="card-face face-pad">
+              <div class="face-header">
+                <div class="tag-group">
+                  <span class="card-tag tag-middle">Mặt giữa / Đáp án</span>
+                  <span id="midStatus" class="status-chip st-new">Mới</span>
+                </div>
+                <div class="face-hdr-actions">
+                  <button id="btnEditCard1" class="mini-act-btn" data-no-flip="true" title="Sửa thẻ">✎</button>
+                  <button id="btnSpeak1" class="mini-act-btn" data-no-flip="true" title="Đọc đáp án">🔊</button>
+                </div>
+              </div>
+              <div class="face-body">
+                <div id="backImgBox" class="card-img-box" style="display:none;">
+                  <img id="backImgEl" alt="Ảnh mặt sau" draggable="false" />
+                  <button id="btnZoomBack" class="zoom-fab" data-no-flip="true" title="Phóng to ảnh">🔍</button>
+                </div>
+                <div id="content1" class="face-text-zone">
+                  <div id="midAnswer" class="mid-answer"></div>
+                  <div id="midDetail" class="mid-detail"></div>
+                  <div class="sm2-mini">
+                    <div class="sm2-meta">
+                      <span id="sm2Label">SM-2: Mới</span>
+                      <span id="sm2Ease">EF 2.50</span>
+                    </div>
+                    <div class="sm2-track"><div id="sm2Fill" class="sm2-fill" style="width:12%;"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div id="midFooter" class="face-footer">Chạm → Mặt nháp • Kéo ← Chưa nhớ | Nhớ →</div>
+            </div>
+
+            <!-- MẶT NHÁP S PEN (face 2) -->
+            <div id="face2" class="card-face"></div>
+
+            <!-- TRẠNG THÁI TRỐNG -->
+            <div id="doneState" class="done-state"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="splitDraftPane" class="split-draft-pane"></section>
+    </main>
+
+    <!-- 5. THANH ĐIỀU KHIỂN ĐÁY -->
+    <footer class="bottom-bar">
+      <button id="btnForgot" class="eval-btn btn-forgot" title="Chưa nhớ (ArrowLeft)">✗ Chưa nhớ</button>
+      <button id="btnFlipNext" class="flip-main-btn" title="Lật tiếp (Space)">Lật (1/3)</button>
+      <button id="btnKnown" class="eval-btn btn-known" title="Đã nhớ (ArrowRight)">✓ Đã nhớ</button>
+    </footer>
+  </div>
+
+  <!-- MODULE MẶT NHÁP S PEN -->
+  <div id="draftModule" class="draft-module" style="display:none;">
+    <div class="draft-toolbar">
+      <button class="color-dot active" data-color="auto" data-no-flip="true" title="Mực tự động"></button>
+      <button class="color-dot" data-color="#38bdf8" data-no-flip="true" style="background:#38bdf8" title="Xanh"></button>
+      <button class="color-dot" data-color="#fb7185" data-no-flip="true" style="background:#fb7185" title="Đỏ"></button>
+      <button class="color-dot" data-color="#fbbf24" data-no-flip="true" style="background:#fbbf24" title="Vàng"></button>
+      <button class="color-dot" data-color="#34d399" data-no-flip="true" style="background:#34d399" title="Lục"></button>
+      <div class="tb-sep"></div>
+      <button id="btnSize" class="tb-btn" data-no-flip="true" title="Cỡ nét S/M/L">M</button>
+      <button id="btnEraser" class="tb-btn" data-no-flip="true" title="Tẩy">⌫</button>
+      <button id="btnUndoInk" class="tb-btn" data-no-flip="true" title="Hoàn tác nét">↩</button>
+      <button id="btnRedoInk" class="tb-btn" data-no-flip="true" title="Làm lại nét">↪</button>
+      <button id="btnClearInk" class="tb-btn" data-no-flip="true" title="Xóa nháp">🗑</button>
+      <button id="btnPaper" class="tb-btn" data-no-flip="true" title="Đổi nền giấy">Chấm</button>
+      <button id="btnPressure" class="tb-btn active" data-no-flip="true" title="Lực nhấn S Pen">P</button>
+      <button id="btnMouseDraw" class="tb-btn" data-no-flip="true" title="Chuột vẽ thử trên PC (mặc định TẮT)">🖱</button>
+      <div class="tb-sep"></div>
+      <button id="btnBackFront" class="tb-btn back-front" data-no-flip="true" title="Quay về Mặt trước">↺ Trước</button>
+    </div>
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="paperCanvas"></canvas>
+      <canvas id="draftCanvas"></canvas>
+      <div id="penHoverCursor" class="pen-hover-cursor"></div>
+      <div id="canvasEmptyHint" class="canvas-empty-hint">S Pen viết • Ngón tay kéo ← → hoặc chạm về Mặt trước</div>
+    </div>
+    <div class="draft-footer">Chỉ S Pen vẽ • Tay kéo trái/phải hoặc chạm về Mặt trước</div>
+  </div>
+
+  <!-- MODAL THƯ VIỆN 3 CẤP (#libraryModal) -->
+  <div id="libraryModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3 id="libTitle">Thư viện Tập thẻ</h3>
+        <button id="btnCloseLib" class="icon-btn">✕</button>
+      </div>
+      <div id="libBreadcrumb" class="lib-breadcrumb"></div>
+      <div id="libBody" class="modal-body"></div>
+      <div id="libFooter" class="modal-footer" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- SUB-MODAL (TÀI KHOẢN GMAIL, TẠO/SỬA, DI CHUYỂN, XÓA, CÀI ĐẶT & SAO LƯU) -->
+  <div id="subModalBackdrop" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3 id="subModalTitle">Cài đặt</h3>
+        <button id="btnCloseSub" class="icon-btn">✕</button>
+      </div>
+      <div id="subModalBody" class="modal-body"></div>
+      <div id="subModalFooter" class="modal-footer" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX XEM ẢNH TOÀN MÀN HÌNH -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-hdr">
+      <span id="lbTitle" style="font-size:13px; font-weight:800;">Xem ảnh</span>
+      <div class="lb-tools">
+        <button id="lbZoomOut" class="lb-btn">−</button>
+        <button id="lbZoomReset" class="lb-btn">1x</button>
+        <button id="lbZoomIn" class="lb-btn">+</button>
+        <button id="lbClose" class="lb-btn">✕</button>
+      </div>
+    </div>
+    <div id="lbStage" class="lb-stage">
+      <img id="lbImg" alt="Xem ảnh lớn" draggable="false" />
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast">
+    <span id="toastText"></span>
+    <button id="toastUndo" class="toast-undo" style="display:none;">Hoàn tác</button>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * FLASHCARD 3 MẶT – S PEN | SCHEMA v3 + FIREBASE GMAIL & CLOUD SYNC
+     * Offline-first • IndexedDB ImageStore • Unified Gesture Engine
+     *************************************************************************/
+    const STORAGE_KEY = 'fc3m_spen_v3_hierarchy';
+    const CUSTOM_FB_KEY = 'fc3m_custom_firebase_cfg';
+    const DEVICE_ID_KEY = 'fc3m_device_id';
+    const LEGACY_KEYS = ['fc3m_spen_v7', 'fc3m_spen_v6', 'fc3m_spen_v5'];
+    const IMG_DB_NAME = 'flashcard3mat_img_db';
+    const IMG_STORE_NAME = 'images';
+    const CHUNK_LIMIT = 580000; // < 600KB để luôn an toàn dưới giới hạn 1MB Firestore
+    const $ = id => document.getElementById(id);
+
+    const EMOJI_CHOICES = ['🩺', '🌏', '📐', '📚', '🧠', '🧪', '💻', '🎯', '⚡', '🏥', '📝', '🎓', '🔬', '🌟'];
+    const COLOR_CHOICES = ['#38bdf8', '#10b981', '#f59e0b', '#f43f5e', '#818cf8', '#14b8a6', '#ec4899', '#a78bfa'];
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+    function formatBytes(b) {
+      if (!b || b < 1024) return (b || 0) + ' B';
+      if (b < 1024 * 1024) return Math.round(b / 1024) + ' KB';
+      return (b / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+    function formatTime(ts) {
+      if (!ts) return 'Chưa từng đồng bộ';
+      const d = new Date(ts);
+      return `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString('vi-VN')}`;
+    }
+
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key); } catch (err) { return null; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); return true; } catch (err) { return false; }
+    }
+    function safeRemoveStorage(key) {
+      try { localStorage.removeItem(key); return true; } catch (err) { return false; }
+    }
+
+    function getDeviceId() {
+      let id = safeGetStorage(DEVICE_ID_KEY);
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2, 10);
+        safeSetStorage(DEVICE_ID_KEY, id);
+      }
+      return id;
+    }
+
+    function syncViewport() {
+      const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+      document.documentElement.style.setProperty('--app-h', h + 'px');
+    }
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewport, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', syncViewport);
+
+    // ==================== IMAGE STORE (IndexedDB + RAM Map Cache + Fallback) ====================
+    const ImageStore = {
+      db: null,
+      idbFailed: false,
+      cache: new Map(),
+      meta: new Map(),
+
+      async init() {
+        if (this.db) return this.db;
+        if (this.idbFailed || typeof indexedDB === 'undefined') { this.idbFailed = true; return null; }
+        return new Promise(resolve => {
+          try {
+            const req = indexedDB.open(IMG_DB_NAME, 1);
+            req.onupgradeneeded = e => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(IMG_STORE_NAME)) {
+                db.createObjectStore(IMG_STORE_NAME, { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = e => { this.db = e.target.result; resolve(this.db); };
+            req.onerror = () => { this.idbFailed = true; resolve(null); };
+          } catch (err) { this.idbFailed = true; resolve(null); }
+        });
+      },
+
+      async put(id, dataUrl, info = {}) {
+        const bytes = info.bytes || Math.round((dataUrl.length * 3) / 4);
+        const rec = { id, dataUrl, bytes, width: info.width || 0, height: info.height || 0, mime: info.mime || 'image/webp' };
+        this.cache.set(id, dataUrl);
+        this.meta.set(id, { bytes, width: rec.width, height: rec.height, mime: rec.mime });
+        const db = await this.init();
+        if (!db) { safeSetStorage('fcimg_' + id, dataUrl); return id; }
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(IMG_STORE_NAME, 'readwrite');
+            tx.objectStore(IMG_STORE_NAME).put(rec);
+            tx.oncomplete = () => resolve(id);
+            tx.onerror = () => { safeSetStorage('fcimg_' + id, dataUrl); resolve(id); };
+          } catch (err) { resolve(id); }
+        });
+      },
+
+      async get(id) {
+        if (!id) return null;
+        if (this.cache.has(id)) return this.cache.get(id);
+        const db = await this.init();
+        if (db) {
+          const rec = await new Promise(resolve => {
+            try {
+              const tx = db.transaction(IMG_STORE_NAME, 'readonly');
+              const r = tx.objectStore(IMG_STORE_NAME).get(id);
+              r.onsuccess = () => resolve(r.result || null);
+              r.onerror = () => resolve(null);
+            } catch (err) { resolve(null); }
+          });
+          if (rec && rec.dataUrl) {
+            this.cache.set(id, rec.dataUrl);
+            this.meta.set(id, { bytes: rec.bytes || 0, width: rec.width || 0, height: rec.height || 0, mime: rec.mime || '' });
+            return rec.dataUrl;
+          }
+        }
+        const ls = safeGetStorage('fcimg_' + id);
+        if (ls) { this.cache.set(id, ls); return ls; }
+        return null;
+      },
+
+      async gcImages(usedIdsSet) {
+        for (const k of Array.from(this.cache.keys())) {
+          if (!usedIdsSet.has(k)) {
+            this.cache.delete(k); this.meta.delete(k);
+            safeRemoveStorage('fcimg_' + k);
+          }
+        }
+        const db = await this.init();
+        if (!db) return;
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(IMG_STORE_NAME, 'readwrite');
+            const store = tx.objectStore(IMG_STORE_NAME);
+            const req = store.getAllKeys();
+            req.onsuccess = () => { (req.result || []).forEach(k => { if (!usedIdsSet.has(k)) store.delete(k); }); };
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (err) { resolve(); }
+        });
+      },
+
+      async clearAll() {
+        this.cache.clear(); this.meta.clear();
+        const db = await this.init();
+        if (!db) return;
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction(IMG_STORE_NAME, 'readwrite');
+            tx.objectStore(IMG_STORE_NAME).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (err) { resolve(); }
+        });
+      },
+
+      async getStats() {
+        const db = await this.init();
+        if (db) {
+          return new Promise(resolve => {
+            try {
+              const tx = db.transaction(IMG_STORE_NAME, 'readonly');
+              const req = tx.objectStore(IMG_STORE_NAME).getAll();
+              req.onsuccess = () => {
+                const rows = req.result || [];
+                const bytes = rows.reduce((s, r) => s + (r.bytes || Math.round((r.dataUrl ? r.dataUrl.length : 0) * 0.75)), 0);
+                resolve({ count: rows.length, bytes, backend: 'IndexedDB' });
+              };
+              req.onerror = () => resolve({ count: this.cache.size, bytes: 0, backend: 'RAM' });
+            } catch (err) { resolve({ count: this.cache.size, bytes: 0, backend: 'RAM' }); }
+          });
+        }
+        let bytes = 0;
+        for (const url of this.cache.values()) bytes += Math.round(url.length * 0.75);
+        return { count: this.cache.size, bytes, backend: 'RAM / localStorage' };
+      }
+    };
+
+    async function compressImageFile(fileOrBlob) {
+      if (!fileOrBlob || !(fileOrBlob.type || '').startsWith('image/')) {
+        throw new Error('Tệp được chọn không phải là hình ảnh hợp lệ.');
+      }
+      const rawUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error('Không thể đọc dữ liệu ảnh.'));
+        r.readAsDataURL(fileOrBlob);
+      });
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Định dạng ảnh bị lỗi hoặc không được hỗ trợ.'));
+        el.src = rawUrl;
+      });
+      const MAX = 1280;
+      let w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+      if (w > MAX || h > MAX) {
+        if (w >= h) { h = Math.round((h * MAX) / w); w = MAX; }
+        else { w = Math.round((w * MAX) / h); h = MAX; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, w); canvas.height = Math.max(1, h);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      let outUrl = '', outMime = 'image/webp';
+      if (fileOrBlob.type === 'image/png' && rawUrl.length < 320000) {
+        outUrl = canvas.toDataURL('image/png'); outMime = 'image/png';
+      } else {
+        outUrl = canvas.toDataURL('image/webp', 0.78);
+        if (!outUrl.startsWith('data:image/webp')) {
+          outUrl = canvas.toDataURL('image/jpeg', 0.78); outMime = 'image/jpeg';
+        }
+      }
+      const bytes = Math.round(((outUrl.length - outUrl.indexOf(',') - 1) * 3) / 4);
+      return { dataUrl: outUrl, width: canvas.width, height: canvas.height, bytes, mime: outMime };
+    }
+
+    const SAMPLE_ECG_SVG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+      `<svg xmlns="${'http:' + '/' + '/www.w3.org/2000/svg'}" viewBox="0 0 600 220" width="600" height="220">
+        <rect width="600" height="220" fill="#0d1117"/>
+        <g stroke="#1f2937" stroke-width="1">
+          <path d="M0 44H600M0 88H600M0 132H600M0 176H600"/>
+          <path d="M60 0V220M120 0V220M180 0V220M240 0V220M300 0V220M360 0V220M420 0V220M480 0V220M540 0V220"/>
+        </g>
+        <path d="M20 132 H110 Q125 112 140 132 H185 L198 150 L215 48 L235 162 L248 92 H295 Q325 60 355 132 H460 Q475 112 490 132 H580" fill="none" stroke="#10b981" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+        <rect x="246" y="74" width="60" height="24" rx="5" fill="#f43f5e" fill-opacity="0.22" stroke="#f43f5e" stroke-width="1.5"/>
+        <text x="276" y="90" fill="#fda4af" font-family="system-ui,sans-serif" font-size="11" font-weight="700" text-anchor="middle">ST chênh</text>
+        <text x="18" y="26" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12" font-weight="700">ECG MINH HỌA · STEMI (25 mm/s)</text>
+      </svg>`
+    );
+
+    // ==================== DỮ LIỆU MẪU 3 CẤP ====================
+    function makeCard(deckId, front, back, frontNote = '', backNote = '', frontImgId = null, backImgId = null) {
+      const now = Date.now();
+      return {
+        id: uid('c'), deckId, front, back, frontNote, backNote, frontImgId, backImgId,
+        draftStrokes: [], draftUpdatedAt: 0,
+        status: 'new',
+        sm2: { reps: 0, interval: 0, ease: 2.5, due: now },
+        createdAt: now, updatedAt: now
+      };
+    }
+
+    function createSeedData() {
+      const now = Date.now();
+      const cMed = 'col_med', cLang = 'col_lang', cMath = 'col_math';
+      const collections = [
+        { id: cMed, name: 'Y khoa Lâm sàng', icon: '🩺', color: '#38bdf8', description: 'Tim mạch, ECG, cấp cứu & hồi sức nội khoa.', createdAt: now, updatedAt: now },
+        { id: cLang, name: 'Ngoại ngữ', icon: '🌏', color: '#10b981', description: 'Từ vựng Tiếng Trung Hán tự & Tiếng Anh giao tiếp.', createdAt: now, updatedAt: now },
+        { id: cMath, name: 'Tư duy & Toán học', icon: '📐', color: '#f59e0b', description: 'Giải tích, xác suất & bài tập nháp nhanh bằng S Pen.', createdAt: now, updatedAt: now }
+      ];
+      const decks = [
+        { id: 'dk_ecg', collectionId: cMed, name: 'Tim mạch & ECG', description: 'Nhận diện ECG, NMCT & rối loạn nhịp.', lang: 'vi-VN', createdAt: now, updatedAt: now },
+        { id: 'dk_er', collectionId: cMed, name: 'Cấp cứu & Hồi sức', description: 'Phác đồ xử trí khẩn & khí máu động mạch.', lang: 'vi-VN', createdAt: now, updatedAt: now },
+        { id: 'dk_zh', collectionId: cLang, name: 'Tiếng Trung – Hán tự cơ bản', description: 'Chữ Hán kèm Pinyin & nghĩa tiếng Việt.', lang: 'zh-CN', createdAt: now, updatedAt: now },
+        { id: 'dk_en', collectionId: cLang, name: 'Tiếng Anh – Giao tiếp', description: 'Cụm từ & collocation thông dụng.', lang: 'en-US', createdAt: now, updatedAt: now },
+        { id: 'dk_calc', collectionId: cMath, name: 'Giải tích & Xác suất', description: 'Thử giải nhanh trên Mặt nháp S Pen.', lang: 'vi-VN', createdAt: now, updatedAt: now }
+      ];
+      const cards = [
+        makeCard('dk_ecg', 'Nhận diện bất thường trên sơ đồ ECG này?', 'ST chênh lên (gợi ý STEMI)', 'Chuyển đạo minh họa 25 mm/s', 'Tiêu chuẩn: ST chênh lên mới ở ≥ 2 chuyển đạo liên tiếp.\nXử trí: Tái tưới máu sớm (PCI / tiêu sợi huyết) + DAPT.', 'sample_ecg_stemi', null),
+        makeCard('dk_ecg', 'Triệu chứng điển hình của nhồi máu cơ tim cấp?', 'Đau thắt ngực trái sau xương ức > 20 phút', 'Gợi ý lâm sàng', 'Lan lên hàm, vai trái, mặt trong tay trái; vã mồ hôi, khó thở, không giảm khi nghỉ hoặc ngậm nitroglycerin.'),
+        makeCard('dk_ecg', 'Rung nhĩ (AF) trên điện tâm đồ có đặc điểm gì?', 'Mất sóng P, thay bằng sóng f lăn tăn', 'Rối loạn nhịp thường gặp', 'Khoảng RR không đều hoàn toàn; nguy cơ huyết khối gây đột quỵ (đánh giá thang điểm CHA₂DS₂-VASc).'),
+        makeCard('dk_er', 'Sốc phản vệ:\nThuốc đầu tay & đường dùng?', 'Adrenalin 1mg/1ml tiêm bắp (IM)', 'Ưu tiên số 1', 'Người lớn: 0.5 mg mặt trước ngoài đùi, nhắc lại mỗi 3–5 phút.\nTrẻ em: 0.01 mg/kg (tối đa 0.3–0.5 mg).'),
+        makeCard('dk_er', 'Khí máu động mạch (ABG):\nKhoảng pH máu bình thường?', '7.35 – 7.45', 'Cân bằng kiềm – toan', 'PaCO₂: 35–45 mmHg · HCO₃⁻: 22–26 mEq/L.\npH < 7.35: Toan · pH > 7.45: Kiềm.'),
+        makeCard('dk_zh', '学习', 'Học tập', 'xuéxí', 'Ví dụ: 我每天学习中文。(Tôi học tiếng Trung mỗi ngày.)'),
+        makeCard('dk_zh', '医生', 'Bác sĩ', 'yīshēng', 'Ví dụ: 他是医院的医生。(Anh ấy là bác sĩ ở bệnh viện.)'),
+        makeCard('dk_zh', '坚持', 'Kiên trì', 'jiānchí', 'Ví dụ: 坚持每天复习！(Kiên trì ôn tập mỗi ngày!)'),
+        makeCard('dk_en', 'break the ice', 'Phá vỡ sự ngại ngùng ban đầu', 'Collocation / Idiom', 'Ex: A quick joke helped break the ice at the meeting.'),
+        makeCard('dk_en', 'keep track of', 'Theo dõi, nắm bắt tiến độ', 'Phrasal verb', 'Ex: Flashcards help me keep track of what I have learned.'),
+        makeCard('dk_calc', 'Tính đạo hàm:\ny = x³ − 3x² + 2x − 5', "y' = 3x² − 6x + 2", 'Mở Mặt nháp để tính tay', "Áp dụng (xⁿ)' = n·xⁿ⁻¹. Thử giải phương trình y' = 0 để tìm cực trị."),
+        makeCard('dk_calc', 'Tung 2 con xúc xắc cân đối.\nXác suất tổng bằng 7?', 'P = 6/36 = 1/6', 'Xác suất cổ điển', 'Các cặp thuận lợi: (1,6), (2,5), (3,4), (4,3), (5,2), (6,1).')
+      ];
+      return { collections, decks, cards };
+    }
+
+    // ==================== STATE ====================
+    const state = {
+      schemaVersion: 3,
+      collections: [],
+      decks: [],
+      cards: [],
+      tombstones: {}, // { [id]: deletedAt }
+      hasUserEdited: false,
+      autoSync: true,
+      lastSyncedAt: 0,
+      deviceId: getDeviceId(),
+      studyScope: 'deck',
+      activeCollectionId: null,
+      activeDeckId: null,
+      filter: 'all',
+      cardIndex: 0,
+      currentFace: 0,
+      splitView: false,
+      theme: 'dark',
+      hapticEnabled: true,
+      fxEnabled: true,
+      ttsRate: 1.0,
+      pressureEnabled: true,
+      mouseDrawEnabled: false,
+      tool: 'pen',
+      color: 'auto',
+      sizeIdx: 1,
+      paper: 'dots',
+      streak: 0,
+      undoSwipeStack: [],
+      undoInk: {},
+      redoInk: {},
+      isFlipping: false,
+      isAnimatingOut: false,
+      libLevel: 'collections',
+      libColId: null,
+      libDeckId: null,
+      libSearch: '',
+      libCardFilter: 'all',
+      cardFormMode: false,
+      formPasteSide: 'front',
+      formFrontImg: null,
+      formBackImg: null,
+      // Trạng thái Cloud Sync
+      user: null,
+      syncStatus: 'guest', // 'guest' | 'syncing' | 'synced' | 'error'
+      pendingSync: false,
+      syncErrorMsg: '',
+      isApplyingRemote: false
+    };
+
+    const SIZES = [{ label: 'S', px: 2 }, { label: 'M', px: 3.5 }, { label: 'L', px: 6 }];
+    const PAPERS = [{ id: 'dots', label: 'Chấm' }, { id: 'grid', label: 'Ô ly' }, { id: 'line', label: 'Kẻ' }, { id: 'blank', label: 'Trống' }];
+
+    // ==================== MIGRATION & LOCAL STORAGE ====================
+    function migrateLegacyToV3(legacy) {
+      const now = Date.now();
+      const colId = 'col_default';
+      const collections = [{
+        id: colId, name: 'Tập thẻ chung', icon: '📚', color: '#38bdf8',
+        description: 'Tập thẻ được chuyển đổi tự động từ dữ liệu cũ.', createdAt: now, updatedAt: now
+      }];
+      const decks = [], cards = [], drawings = legacy.drawings || {};
+      (legacy.decks || []).forEach(dk => {
+        const dId = dk.id || uid('dk');
+        decks.push({ id: dId, collectionId: colId, name: dk.name || 'Bộ thẻ', description: dk.description || '', lang: dk.lang || 'vi-VN', createdAt: now, updatedAt: now });
+        (dk.cards || []).forEach(c => {
+          const cid = c.id || uid('c');
+          let status = 'new';
+          if (c.status === 'review' || c.status === 'unremembered') status = 'unremembered';
+          else if (c.status === 'mastered' || c.status === 'remembered') status = 'remembered';
+          cards.push({
+            id: cid, deckId: dId, front: c.front || '', back: c.answer || c.back || '',
+            frontNote: c.pinyin || c.frontNote || '', backNote: c.explain || c.backNote || '',
+            frontImgId: c.frontImageId || c.frontImgId || null, backImgId: c.backImageId || c.backImgId || null,
+            draftStrokes: Array.isArray(c.draftStrokes) ? c.draftStrokes : (drawings[cid] || []),
+            draftUpdatedAt: 0, status,
+            sm2: c.sm2 ? { reps: c.sm2.reps || 0, interval: c.sm2.interval || 0, ease: c.sm2.ease || 2.5, due: c.sm2.nextReview || c.sm2.due || now } : { reps: 0, interval: 0, ease: 2.5, due: now },
+            createdAt: now, updatedAt: now
+          });
+        });
+      });
+      return { collections, decks, cards };
+    }
+
+    async function loadState() {
+      let seeded = false;
+      try {
+        const raw = safeGetStorage(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p.schemaVersion === 3 && Array.isArray(p.collections)) {
+            state.collections = p.collections;
+            state.decks = Array.isArray(p.decks) ? p.decks : [];
+            state.cards = Array.isArray(p.cards) ? p.cards : [];
+            state.tombstones = p.tombstones || {};
+            state.hasUserEdited = !!p.hasUserEdited;
+            state.autoSync = p.autoSync !== false;
+            state.lastSyncedAt = p.lastSyncedAt || 0;
+            state.studyScope = p.studyScope || 'deck';
+            state.activeCollectionId = p.activeCollectionId || (state.collections[0] && state.collections[0].id) || null;
+            state.activeDeckId = p.activeDeckId || (state.decks[0] && state.decks[0].id) || null;
+            state.theme = p.theme || 'dark';
+            state.paper = p.paper || 'dots';
+            state.pressureEnabled = p.pressureEnabled !== false;
+            state.hapticEnabled = p.hapticEnabled !== false;
+            state.fxEnabled = p.fxEnabled !== false;
+            state.ttsRate = Number(p.ttsRate) || 1.0;
+            state.streak = p.streak || 0;
+          } else {
+            const mig = migrateLegacyToV3(p);
+            Object.assign(state, mig);
+            state.activeCollectionId = state.collections[0].id;
+            state.activeDeckId = state.decks[0] ? state.decks[0].id : null;
+            state.hasUserEdited = true;
+            saveState(false);
+          }
+        } else {
+          let migrated = null;
+          for (const k of LEGACY_KEYS) {
+            const lraw = safeGetStorage(k);
+            if (lraw) {
+              try {
+                const lp = JSON.parse(lraw);
+                if (lp && Array.isArray(lp.decks) && lp.decks.length) { migrated = migrateLegacyToV3(lp); break; }
+              } catch (err) {}
+            }
+          }
+          if (migrated) {
+            Object.assign(state, migrated);
+            state.activeCollectionId = state.collections[0].id;
+            state.activeDeckId = state.decks[0] ? state.decks[0].id : null;
+            state.hasUserEdited = true;
+            saveState(false);
+          } else {
+            const seed = createSeedData();
+            Object.assign(state, seed);
+            state.activeCollectionId = state.collections[0].id;
+            state.activeDeckId = state.decks[0].id;
+            state.hasUserEdited = false;
+            seeded = true;
+            saveState(false);
+          }
+        }
+      } catch (err) {
+        const seed = createSeedData();
+        Object.assign(state, seed);
+        state.activeCollectionId = state.collections[0].id;
+        state.activeDeckId = state.decks[0].id;
+        seeded = true;
+      }
+
+      applyTheme();
+      await ImageStore.init();
+      const hasSample = await ImageStore.get('sample_ecg_stemi');
+      if (!hasSample && (seeded || getUsedImageIds().has('sample_ecg_stemi'))) {
+        await ImageStore.put('sample_ecg_stemi', SAMPLE_ECG_SVG, { width: 600, height: 220, bytes: SAMPLE_ECG_SVG.length, mime: 'image/svg+xml' });
+      }
+      ensureValidSelection();
+      updateAccountHeaderUI();
+      render();
+      // Khởi tạo Firebase Cloud Sync (tự bỏ qua an toàn nếu chạy ngoại tuyến chưa có config)
+      if (typeof window.__initFirebaseCloud === 'function') window.__initFirebaseCloud();
+    }
+
+    function saveState(markEdited = true) {
+      if (markEdited && !state.isApplyingRemote) state.hasUserEdited = true;
+      const savedOk = safeSetStorage(STORAGE_KEY, JSON.stringify({
+        schemaVersion: 3,
+        collections: state.collections,
+        decks: state.decks,
+        cards: state.cards,
+        tombstones: state.tombstones,
+        hasUserEdited: state.hasUserEdited,
+        autoSync: state.autoSync,
+        lastSyncedAt: state.lastSyncedAt,
+        studyScope: state.studyScope,
+        activeCollectionId: state.activeCollectionId,
+        activeDeckId: state.activeDeckId,
+        theme: state.theme,
+        paper: state.paper,
+        pressureEnabled: state.pressureEnabled,
+        hapticEnabled: state.hapticEnabled,
+        fxEnabled: state.fxEnabled,
+        ttsRate: state.ttsRate,
+        streak: state.streak
+      }));
+      if (!savedOk) {
+        showToast('Không thể lưu localStorage (đầy hoặc bị chặn) — hãy xuất JSON sao lưu!', false, 3500);
+      }
+      if (markEdited && !state.isApplyingRemote && state.user && state.autoSync) {
+        if (typeof window.__scheduleCloudSync === 'function') window.__scheduleCloudSync();
+      }
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      const autoDot = document.querySelector('.color-dot[data-color="auto"]');
+      if (autoDot) autoDot.style.background = state.theme === 'dark' ? '#f1f5f9' : '#0f172a';
+    }
+
+    function getUsedImageIds() {
+      const s = new Set();
+      for (const c of state.cards) {
+        if (c.frontImgId) s.add(c.frontImgId);
+        if (c.backImgId) s.add(c.backImgId);
+      }
+      return s;
+    }
+
+    function updateAccountHeaderUI() {
+      const wrap = $('accAvatarWrap');
+      const dot = $('syncDot');
+      dot.className = 'sync-dot';
+      if (state.user) {
+        if (state.user.photoURL) {
+          wrap.innerHTML = `<img src="${escapeHtml(state.user.photoURL)}" alt="Avatar" referrerpolicy="no-referrer" />`;
+        } else {
+          const ch = (state.user.displayName || state.user.email || 'U').trim()[0].toUpperCase();
+          wrap.textContent = ch;
+        }
+        if (state.syncStatus === 'syncing' || state.pendingSync) dot.classList.add('syncing');
+        else if (state.syncStatus === 'error') dot.classList.add('error');
+        else dot.classList.add('synced');
+      } else {
+        wrap.textContent = '☁';
+      }
+    }
+
+    // ==================== SELECTORS ====================
+    function getCol(id) { return state.collections.find(x => x.id === id) || null; }
+    function getDeck(id) { return state.decks.find(x => x.id === id) || null; }
+    function getDecksInCol(colId) { return state.decks.filter(d => d.collectionId === colId); }
+    function getCardsInDeck(deckId) { return state.cards.filter(c => c.deckId === deckId); }
+    function getCardsInCol(colId) {
+      const dIds = new Set(getDecksInCol(colId).map(d => d.id));
+      return state.cards.filter(c => dIds.has(c.deckId));
+    }
+
+    function ensureValidSelection() {
+      if (!state.collections.length) { state.activeCollectionId = null; state.activeDeckId = null; return; }
+      if (!getCol(state.activeCollectionId)) state.activeCollectionId = state.collections[0].id;
+      if (state.studyScope === 'deck') {
+        const dk = getDeck(state.activeDeckId);
+        if (!dk) {
+          const inCol = getDecksInCol(state.activeCollectionId);
+          state.activeDeckId = (inCol[0] && inCol[0].id) || (state.decks[0] && state.decks[0].id) || null;
+          if (state.activeDeckId) state.activeCollectionId = getDeck(state.activeDeckId).collectionId;
+        } else state.activeCollectionId = dk.collectionId;
+      }
+    }
+
+    function getScopeCards() {
+      if (state.studyScope === 'collection' && state.activeCollectionId) return getCardsInCol(state.activeCollectionId);
+      if (state.activeDeckId) return getCardsInDeck(state.activeDeckId);
+      return [];
+    }
+    function getFilteredCards() {
+      const all = getScopeCards();
+      if (state.filter === 'unremembered') return all.filter(c => c.status === 'unremembered');
+      if (state.filter === 'remembered') return all.filter(c => c.status === 'remembered');
+      return all;
+    }
+    function getActiveCard() {
+      const list = getFilteredCards();
+      if (!list.length) return null;
+      if (state.cardIndex >= list.length) state.cardIndex = 0;
+      if (state.cardIndex < 0) state.cardIndex = 0;
+      return list[state.cardIndex];
+    }
+    function getScopeCounts() {
+      const all = getScopeCards();
+      return {
+        all: all.length,
+        unremembered: all.filter(c => c.status === 'unremembered').length,
+        remembered: all.filter(c => c.status === 'remembered').length
+      };
+    }
+
+    function haptic(p) { try { if (state.hapticEnabled && navigator.vibrate) navigator.vibrate(p); } catch (err) {} }
+
+    // ==================== TOAST ====================
+    let toastTimer = null;
+    function showToast(msg, withUndo = false, ms = 4200) {
+      $('toastText').textContent = msg;
+      $('toastUndo').style.display = withUndo ? 'inline-block' : 'none';
+      $('toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
+    }
+    $('toastUndo').onclick = () => { $('toast').classList.remove('show'); undoLastSwipe(); };
+
+    // ==================== FX ====================
+    const fxCanvas = $('fxCanvas'), fxCtx = fxCanvas.getContext('2d');
+    let particles = [], fxActive = false;
+    function spawnSuccessSparks() {
+      if (!state.fxEnabled) return;
+      fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight;
+      const ox = window.innerWidth * 0.72, oy = window.innerHeight * 0.45;
+      const cols = ['#10b981', '#34d399', '#38bdf8', '#fef08a', '#6ee7b7'];
+      for (let i = 0; i < 28; i++) {
+        const a = Math.random() * Math.PI * 2, s = 2.6 + Math.random() * 6.2;
+        particles.push({ x: ox, y: oy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, sz: 3 + Math.random() * 4, col: cols[i % cols.length], life: 1 });
+      }
+      if (!fxActive) { fxActive = true; requestAnimationFrame(tickFx); }
+    }
+    function tickFx() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      particles = particles.filter(p => p.life > 0.02);
+      for (const p of particles) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life -= 0.028;
+        fxCtx.globalAlpha = Math.max(0, p.life); fxCtx.fillStyle = p.col; fxCtx.fillRect(p.x, p.y, p.sz, p.sz);
+      }
+      fxCtx.globalAlpha = 1;
+      if (particles.length) requestAnimationFrame(tickFx);
+      else { fxActive = false; fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height); }
+    }
+    function spawnLeftShockRing() {
+      if (!state.fxEnabled) return;
+      const el = document.createElement('div');
+      el.className = 'shock-ring'; document.body.appendChild(el);
+      setTimeout(() => el.remove(), 420);
+    }
+
+    // ==================== LIGHTBOX ====================
+    const lb = { scale: 1, tx: 0, ty: 0, drag: null, lastTap: 0 };
+    function applyLbTransform() {
+      $('lbImg').style.transform = `translate3d(${lb.tx}px, ${lb.ty}px, 0) scale(${lb.scale})`;
+      $('lbZoomReset').textContent = lb.scale === 1 ? '1x' : lb.scale.toFixed(1) + 'x';
+    }
+    function openLightbox(src, title = 'Xem ảnh') {
+      if (!src) return;
+      lb.scale = 1; lb.tx = 0; lb.ty = 0;
+      $('lbTitle').textContent = title; $('lbImg').src = src;
+      applyLbTransform(); $('lightbox').classList.add('open');
+    }
+    function closeLightbox() { $('lightbox').classList.remove('open'); $('lbImg').src = ''; }
+    $('lbClose').onclick = closeLightbox;
+    $('lbZoomIn').onclick = () => { lb.scale = Math.min(3.5, +(lb.scale + 0.5).toFixed(1)); applyLbTransform(); };
+    $('lbZoomOut').onclick = () => { lb.scale = Math.max(1, +(lb.scale - 0.5).toFixed(1)); if (lb.scale === 1) { lb.tx = 0; lb.ty = 0; } applyLbTransform(); };
+    $('lbZoomReset').onclick = () => { lb.scale = 1; lb.tx = 0; lb.ty = 0; applyLbTransform(); };
+    $('lbStage').addEventListener('wheel', e => {
+      if (!$('lightbox').classList.contains('open')) return;
+      e.preventDefault();
+      lb.scale = Math.min(3.5, Math.max(1, +(lb.scale + (e.deltaY < 0 ? 0.25 : -0.25)).toFixed(2)));
+      if (lb.scale === 1) { lb.tx = 0; lb.ty = 0; }
+      applyLbTransform();
+    }, { passive: false });
+    $('lbStage').addEventListener('pointerdown', e => {
+      if (e.target === $('lbStage') && lb.scale === 1) return closeLightbox();
+      const now = Date.now();
+      if (now - lb.lastTap < 280) {
+        lb.scale = lb.scale > 1 ? 1 : 2;
+        if (lb.scale === 1) { lb.tx = 0; lb.ty = 0; }
+        applyLbTransform(); lb.lastTap = 0; return;
+      }
+      lb.lastTap = now;
+      if (lb.scale > 1) lb.drag = { sx: e.clientX, sy: e.clientY, ox: lb.tx, oy: lb.ty };
+    });
+    window.addEventListener('pointermove', e => {
+      if (!lb.drag) return;
+      lb.tx = lb.drag.ox + (e.clientX - lb.drag.sx);
+      lb.ty = lb.drag.oy + (e.clientY - lb.drag.sy);
+      applyLbTransform();
+    });
+    window.addEventListener('pointerup', () => { lb.drag = null; });
+
+    // ==================== RENDER MÀN HÌNH HỌC ====================
+    function mountDraftModule() {
+      const mod = $('draftModule'), ws = $('workspace');
+      if (state.splitView) {
+        ws.classList.add('split-view'); $('splitDraftPane').appendChild(mod);
+        mod.style.display = 'flex'; $('stepDraftBtn').style.display = 'none';
+        if (state.currentFace === 2) state.currentFace = 0;
+      } else {
+        ws.classList.remove('split-view'); $('face2').appendChild(mod);
+        mod.style.display = 'flex'; $('stepDraftBtn').style.display = 'inline-block';
+      }
+    }
+
+    function statusChipHtml(st, id) {
+      if (st === 'unremembered') return `<span id="${id}" class="status-chip st-unremembered">Chưa nhớ</span>`;
+      if (st === 'remembered') return `<span id="${id}" class="status-chip st-remembered">Đã nhớ</span>`;
+      return `<span id="${id}" class="status-chip st-new">Mới</span>`;
+    }
+
+    function resetCardVisuals() {
+      const c = $('activeCard');
+      c.style.animation = ''; c.style.transition = ''; c.style.transform = '';
+      c.style.opacity = ''; c.style.boxShadow = ''; c.style.borderColor = '';
+      $('tintLeft').style.opacity = '0'; $('tintRight').style.opacity = '0';
+      $('edgeGlow').style.opacity = '0'; $('stampForgot').style.opacity = '0'; $('stampKnown').style.opacity = '0';
+      $('btnForgot').classList.remove('lit'); $('btnKnown').classList.remove('lit');
+      const next = $('cardStackNext');
+      next.style.transition = ''; next.style.transform = 'scale(0.94) translate3d(0, 10px, 0)'; next.style.opacity = '0.45';
+    }
+
+    let currentFrontImgUrl = null, currentBackImgUrl = null;
+    function hydrateCardImages(card) {
+      const expId = card.id;
+      const fBox = $('frontImgBox'), fImg = $('frontImgEl');
+      const bBox = $('backImgBox'), bImg = $('backImgEl');
+      const hasFT = !!(card.front && card.front.trim());
+      const hasBT = !!((card.back && card.back.trim()) || (card.backNote && card.backNote.trim()));
+      currentFrontImgUrl = null; currentBackImgUrl = null;
+
+      if (card.frontImgId) {
+        fBox.style.display = 'flex';
+        fBox.classList.toggle('with-text', hasFT); fBox.classList.toggle('image-only', !hasFT);
+        $('content0').classList.toggle('has-img', hasFT); $('content0').style.display = hasFT ? 'flex' : 'none';
+        $('frontTitle').classList.add('with-img');
+        ImageStore.get(card.frontImgId).then(url => {
+          const act = getActiveCard();
+          if (act && act.id === expId && url) { currentFrontImgUrl = url; fImg.src = url; }
+        });
+      } else {
+        fBox.style.display = 'none'; fImg.removeAttribute('src');
+        $('content0').classList.remove('has-img'); $('content0').style.display = 'flex';
+        $('frontTitle').classList.remove('with-img');
+      }
+
+      if (card.backImgId) {
+        bBox.style.display = 'flex';
+        bBox.classList.toggle('with-text', hasBT); bBox.classList.toggle('image-only', !hasBT);
+        $('content1').classList.toggle('has-img', hasBT); $('content1').style.display = hasBT ? 'flex' : 'none';
+        $('midAnswer').classList.add('with-img');
+        ImageStore.get(card.backImgId).then(url => {
+          const act = getActiveCard();
+          if (act && act.id === expId && url) { currentBackImgUrl = url; bImg.src = url; }
+        });
+      } else {
+        bBox.style.display = 'none'; bImg.removeAttribute('src');
+        $('content1').classList.remove('has-img'); $('content1').style.display = 'flex';
+        $('midAnswer').classList.remove('with-img');
+      }
+    }
+
+    function render() {
+      ensureValidSelection();
+      const col = getCol(state.activeCollectionId);
+      const dk = getDeck(state.activeDeckId);
+
+      if (col) {
+        $('hdrCrumbIcon').textContent = col.icon || '📚';
+        $('hdrCrumbText').textContent = state.studyScope === 'collection'
+          ? `${col.name} ▸ Cả tập`
+          : `${col.name} ▸ ${dk ? dk.name : 'Chưa chọn bộ'}`;
+      } else {
+        $('hdrCrumbIcon').textContent = '📚';
+        $('hdrCrumbText').textContent = 'Mở Thư viện';
+      }
+
+      const counts = getScopeCounts();
+      $('cntAll').textContent = counts.all;
+      $('cntUnrem').textContent = counts.unremembered;
+      $('cntRem').textContent = counts.remembered;
+      $('streakLabel').textContent = `🔥 ${state.streak}`;
+
+      document.querySelectorAll('.filter-pill').forEach(p => {
+        p.classList.remove('active-all', 'active-unremembered', 'active-remembered');
+        if (p.dataset.filter === state.filter) p.classList.add('active-' + state.filter);
+      });
+      document.querySelectorAll('.step-pill').forEach(p => {
+        p.classList.remove('active-0', 'active-1', 'active-2');
+        if (Number(p.dataset.face) === state.currentFace) p.classList.add('active-' + state.currentFace);
+      });
+
+      $('btnUndoSwipe').disabled = state.undoSwipeStack.length === 0;
+
+      const list = getFilteredCards();
+      const card = getActiveCard();
+      const shell = $('activeCard');
+      shell.classList.remove('face-0', 'face-1', 'face-2');
+      shell.classList.add('face-' + state.currentFace);
+      resetCardVisuals();
+
+      if (!card) {
+        $('face0').classList.remove('is-active');
+        $('face1').classList.remove('is-active');
+        $('face2').classList.remove('is-active');
+        $('cardStackNext').style.display = 'none';
+        $('doneState').style.display = 'flex';
+        $('cardCounter').textContent = '0/0';
+        $('btnFlipNext').textContent = 'Xong';
+        const title = state.filter === 'unremembered' ? 'Không còn thẻ Chưa nhớ 🎉'
+          : (state.filter === 'remembered' ? 'Chưa có thẻ Đã nhớ nào' : 'Chưa có thẻ nào ở mục này');
+        $('doneState').innerHTML = `
+          <div style="font-size:36px;">${state.filter === 'unremembered' ? '🏆' : '✨'}</div>
+          <div style="font-size:17px; font-weight:800;">${escapeHtml(title)}</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:4px;">
+            ${counts.all > 0 ? `<button class="btn-primary" id="btnShowAllEmpty">Xem tất cả (${counts.all})</button>` : ''}
+            <button class="btn-secondary" id="btnAddEmpty">＋ Tạo thẻ</button>
+            <button class="btn-secondary" id="btnLibEmpty">📚 Thư viện</button>
+          </div>
+        `;
+        if ($('btnShowAllEmpty')) $('btnShowAllEmpty').onclick = () => { state.filter = 'all'; state.cardIndex = 0; state.currentFace = 0; render(); };
+        $('btnAddEmpty').onclick = () => openCardEditor(null);
+        $('btnLibEmpty').onclick = () => openLibrary('collections');
+        return;
+      }
+
+      const originDeck = getDeck(card.deckId);
+      const isZh = originDeck && originDeck.lang === 'zh-CN';
+
+      $('doneState').style.display = 'none';
+      $('cardCounter').textContent = `${state.cardIndex + 1}/${list.length}`;
+      const totalFaces = state.splitView ? 2 : 3;
+      $('btnFlipNext').textContent = state.currentFace === 2 ? '↺ Trước' : `Lật (${state.currentFace + 1}/${totalFaces})`;
+
+      if (list.length > 1) {
+        const nextCard = list[(state.cardIndex + 1) % list.length];
+        const nextDeck = getDeck(nextCard.deckId);
+        $('cardStackNext').style.display = 'flex';
+        $('peekTag').textContent = nextDeck ? nextDeck.name : 'Thẻ kế tiếp';
+        $('peekText').textContent = nextCard.front || (nextCard.frontImgId ? '🖼 Thẻ hình ảnh' : 'Thẻ kế tiếp');
+      } else $('cardStackNext').style.display = 'none';
+
+      $('frontTag').textContent = originDeck ? originDeck.name : 'Mặt trước';
+      if (state.studyScope === 'collection' && originDeck) {
+        $('frontDeckChip').textContent = 'Cả tập'; $('frontDeckChip').style.display = 'inline-block';
+      } else $('frontDeckChip').style.display = 'none';
+      $('frontStatus').outerHTML = statusChipHtml(card.status, 'frontStatus');
+      const ft = $('frontTitle');
+      ft.textContent = card.front || ''; ft.style.display = card.front ? 'block' : 'none';
+      ft.classList.toggle('is-hanzi', !!isZh);
+      if (card.frontNote) { $('frontNoteEl').textContent = card.frontNote; $('frontNoteEl').style.display = 'block'; }
+      else $('frontNoteEl').style.display = 'none';
+
+      $('midStatus').outerHTML = statusChipHtml(card.status, 'midStatus');
+      $('midAnswer').textContent = card.back || ''; $('midAnswer').style.display = card.back ? 'block' : 'none';
+      $('midDetail').textContent = card.backNote || ''; $('midDetail').style.display = card.backNote ? 'block' : 'none';
+      $('midFooter').textContent = state.splitView ? 'Chạm → Mặt trước • Kéo ← Chưa nhớ | Nhớ →' : 'Chạm → Mặt nháp • Kéo ← Chưa nhớ | Nhớ →';
+
+      const sm2 = card.sm2 || { reps: 0, interval: 0, ease: 2.5 };
+      $('sm2Label').textContent = sm2.interval > 0 ? `SM-2: Ôn sau ${sm2.interval} ngày (${sm2.reps} lần)` : 'SM-2: Mới / Ôn lại ngay';
+      $('sm2Ease').textContent = `EF ${(sm2.ease || 2.5).toFixed(2)}`;
+      $('sm2Fill').style.width = Math.min(100, Math.max(10, Math.round((sm2.reps || 0) * 20))) + '%';
+
+      hydrateCardImages(card);
+
+      $('face0').classList.toggle('is-active', state.currentFace === 0);
+      $('face1').classList.toggle('is-active', state.currentFace === 1);
+      $('face2').classList.toggle('is-active', state.currentFace === 2);
+
+      $('content0').scrollTop = 0; $('content1').scrollTop = 0;
+      updateToolUI();
+      if (state.currentFace === 2 || state.splitView) {
+        requestAnimationFrame(() => { resizeDraftCanvases(); redrawDraftCanvas(); });
+      }
+    }
+
+    // ==================== LOCKS, FLIP & SWIPE ====================
+    const activePenPointers = new Set();
+    let lastPenActivityTime = 0, isDrawing = false, activeStroke = null, tempEraser = false, savedTool = null;
+    let activeGesture = null, dragRaf = null, flipMidTimer = null, flipSafetyTimer = null;
+
+    function clearAllLocks() {
+      activePenPointers.clear();
+      if (isDrawing) {
+        isDrawing = false; activeStroke = null;
+        if (tempEraser) { state.tool = savedTool; tempEraser = false; savedTool = null; }
+      }
+      if (activeGesture) { activeGesture = null; snapBack(); }
+      penHoverCursor.style.display = 'none';
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearAllLocks(); });
+    window.addEventListener('blur', clearAllLocks);
+
+    function finishFlip() {
+      clearTimeout(flipMidTimer); clearTimeout(flipSafetyTimer);
+      flipMidTimer = null; flipSafetyTimer = null;
+      const shell = $('activeCard');
+      shell.classList.remove('anim-flip-out', 'anim-flip-in');
+      shell.style.animation = ''; shell.style.transition = ''; shell.style.transform = '';
+      state.isFlipping = false;
+      if (state.currentFace === 2 || state.splitView) { resizeDraftCanvases(); redrawDraftCanvas(); }
+    }
+
+    function flipNextFace() {
+      if (state.isAnimatingOut || !getActiveCard()) return;
+      if (state.isFlipping) finishFlip();
+      if (state.splitView) return flipTo(state.currentFace === 0 ? 1 : 0);
+      flipTo((state.currentFace + 1) % 3);
+    }
+
+    function flipTo(targetFace) {
+      if (state.isAnimatingOut || targetFace === state.currentFace || !getActiveCard()) return;
+      if (state.splitView && targetFace === 2) return;
+      if (state.isFlipping) finishFlip();
+      if (state.currentFace === 2 && targetFace !== 2) clearAllLocks();
+      const shell = $('activeCard');
+      state.isFlipping = true;
+      shell.classList.remove('anim-flip-in'); shell.classList.add('anim-flip-out');
+      flipMidTimer = setTimeout(() => {
+        state.currentFace = targetFace; render();
+        shell.classList.remove('anim-flip-out'); shell.classList.add('anim-flip-in');
+      }, 95);
+      flipSafetyTimer = setTimeout(finishFlip, 260);
+    }
+
+    function commitSwipe(dir) {
+      const card = getActiveCard();
+      if (!card || state.isAnimatingOut) return;
+      if (state.isFlipping) finishFlip();
+      state.isAnimatingOut = true;
+
+      const listBefore = getFilteredCards();
+      const idxBefore = state.cardIndex;
+      const faceBefore = state.currentFace;
+
+      state.undoSwipeStack.push({
+        cardId: card.id, studyScope: state.studyScope,
+        activeCollectionId: state.activeCollectionId, activeDeckId: state.activeDeckId,
+        filter: state.filter, idxBefore, faceBefore, dir,
+        prevStatus: card.status, prevSm2: JSON.parse(JSON.stringify(card.sm2)), prevUpdatedAt: card.updatedAt || 0, prevStreak: state.streak
+      });
+      if (state.undoSwipeStack.length > 30) state.undoSwipeStack.shift();
+
+      const shell = $('activeCard');
+      const isLeft = dir === 'left';
+      if (isLeft) {
+        $('stampForgot').style.opacity = '1'; $('tintLeft').style.opacity = '0.9'; $('btnForgot').classList.add('lit');
+        shell.style.transition = 'transform 0.27s cubic-bezier(0.22, 0.8, 0.35, 1), opacity 0.25s ease';
+        shell.style.transform = 'translate3d(-135vw, 30px, 0) rotate(-24deg)'; shell.style.opacity = '0';
+        spawnLeftShockRing(); haptic(28);
+      } else {
+        $('stampKnown').style.opacity = '1'; $('tintRight').style.opacity = '0.9'; $('btnKnown').classList.add('lit');
+        shell.style.transition = 'transform 0.27s cubic-bezier(0.22, 0.8, 0.35, 1), opacity 0.25s ease';
+        shell.style.transform = 'translate3d(135vw, -22px, 0) rotate(24deg)'; shell.style.opacity = '0';
+        spawnSuccessSparks(); haptic([14, 24, 16]);
+      }
+
+      const next = $('cardStackNext');
+      next.style.transition = 'transform 0.25s ease-out, opacity 0.25s ease-out';
+      next.style.transform = 'scale(1) translate3d(0, 0, 0)'; next.style.opacity = '1';
+
+      setTimeout(() => {
+        const now = Date.now();
+        if (isLeft) {
+          card.status = 'unremembered';
+          card.sm2.reps = 0; card.sm2.interval = 0;
+          card.sm2.ease = Math.max(1.3, +(card.sm2.ease - 0.2).toFixed(2));
+          card.sm2.due = now;
+          card.updatedAt = now;
+          state.streak = 0;
+          showToast('✗ Chưa nhớ · Đưa vào mục ôn lại', true);
+        } else {
+          card.status = 'remembered';
+          card.sm2.reps = (card.sm2.reps || 0) + 1;
+          card.sm2.interval = card.sm2.reps === 1 ? 1 : (card.sm2.reps === 2 ? 3 : Math.round((card.sm2.interval || 3) * card.sm2.ease));
+          card.sm2.ease = Math.min(2.8, +(card.sm2.ease + 0.08).toFixed(2));
+          card.sm2.due = now + card.sm2.interval * 86400000;
+          card.updatedAt = now;
+          state.streak += 1;
+          showToast(`✓ Đã nhớ · Hẹn ôn ${card.sm2.interval} ngày`, true);
+        }
+
+        const listAfter = getFilteredCards();
+        if (state.filter === 'all') state.cardIndex = (idxBefore + 1) % Math.max(1, listBefore.length);
+        else if (state.filter === 'unremembered' && isLeft) state.cardIndex = (idxBefore + 1) % Math.max(1, listAfter.length);
+        else if (state.filter === 'remembered' && !isLeft) state.cardIndex = (idxBefore + 1) % Math.max(1, listAfter.length);
+        else state.cardIndex = Math.min(idxBefore, Math.max(0, listAfter.length - 1));
+
+        clearAllLocks(); state.currentFace = 0; state.isAnimatingOut = false;
+        saveState(true); render();
+      }, 270);
+    }
+
+    function undoLastSwipe() {
+      if (!state.undoSwipeStack.length || state.isAnimatingOut) return;
+      const snap = state.undoSwipeStack.pop();
+      const card = state.cards.find(c => c.id === snap.cardId);
+      if (!card) return;
+      card.status = snap.prevStatus; card.sm2 = snap.prevSm2; card.updatedAt = Date.now();
+      state.streak = snap.prevStreak;
+      state.studyScope = snap.studyScope;
+      state.activeCollectionId = snap.activeCollectionId;
+      state.activeDeckId = snap.activeDeckId;
+      state.filter = snap.filter;
+      state.cardIndex = snap.idxBefore;
+      state.currentFace = snap.faceBefore;
+      clearAllLocks(); saveState(true); render();
+
+      const shell = $('activeCard');
+      const fromX = snap.dir === 'left' ? '-110vw' : '110vw';
+      shell.style.transition = 'none';
+      shell.style.transform = `translate3d(${fromX}, 0, 0) rotate(${snap.dir === 'left' ? '-16deg' : '16deg'})`;
+      shell.style.opacity = '0.45';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        shell.style.transition = 'transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1), opacity 0.24s ease';
+        shell.style.transform = 'translate3d(0, 0, 0) rotate(0deg)'; shell.style.opacity = '1';
+        setTimeout(() => {
+          shell.style.transition = ''; shell.style.transform = '';
+          if (state.currentFace === 2 || state.splitView) { resizeDraftCanvases(); redrawDraftCanvas(); }
+        }, 290);
+      }));
+      showToast('↶ Đã hoàn tác');
+    }
+
+    // ==================== UNIFIED GESTURE ENGINE (CẢ 3 MẶT: 0, 1, 2) ====================
+    const activeCard = $('activeCard');
+    activeCard.addEventListener('contextmenu', e => e.preventDefault());
+    activeCard.addEventListener('dragstart', e => e.preventDefault());
+    activeCard.addEventListener('selectstart', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+
+    function applyDragFrame(dx, dy) {
+      const w = activeCard.offsetWidth || 320;
+      const threshold = Math.min(Math.max(w * 0.24, 62), 112);
+      const p = Math.min(1, Math.abs(dx) / threshold);
+      const rot = Math.max(-18, Math.min(18, dx * 0.045));
+      activeCard.style.transition = 'none';
+      activeCard.style.transform = `translate3d(${dx}px, ${dy * 0.14}px, 0) rotate(${rot}deg)`;
+      const next = $('cardStackNext');
+      next.style.transition = 'none';
+      next.style.transform = `scale(${0.94 + 0.06 * p}) translate3d(0, ${10 * (1 - p)}px, 0)`;
+      next.style.opacity = String(0.45 + 0.47 * p);
+      if (dx < 0) {
+        activeCard.style.borderColor = '#f43f5e';
+        activeCard.style.boxShadow = `0 0 34px rgba(244, 63, 94, ${p * 0.6})`;
+        $('tintLeft').style.opacity = String(p * 0.9); $('tintRight').style.opacity = '0';
+        $('edgeGlow').style.opacity = String(p); $('edgeGlow').style.boxShadow = `inset 0 0 30px rgba(244, 63, 94, ${p * 0.45})`;
+        $('stampForgot').style.opacity = String(p); $('stampForgot').style.transform = `rotate(12deg) scale(${0.76 + p * 0.24})`;
+        $('stampKnown').style.opacity = '0';
+        $('btnForgot').classList.toggle('lit', p >= 0.95); $('btnKnown').classList.remove('lit');
+      } else if (dx > 0) {
+        activeCard.style.borderColor = '#10b981';
+        activeCard.style.boxShadow = `0 0 34px rgba(16, 185, 129, ${p * 0.6})`;
+        $('tintRight').style.opacity = String(p * 0.9); $('tintLeft').style.opacity = '0';
+        $('edgeGlow').style.opacity = String(p); $('edgeGlow').style.boxShadow = `inset 0 0 30px rgba(16, 185, 129, ${p * 0.45})`;
+        $('stampKnown').style.opacity = String(p); $('stampKnown').style.transform = `rotate(-12deg) scale(${0.76 + p * 0.24})`;
+        $('stampForgot').style.opacity = '0';
+        $('btnKnown').classList.toggle('lit', p >= 0.95); $('btnForgot').classList.remove('lit');
+      }
+      if (activeGesture && p >= 1 && !activeGesture.hapticDone) { activeGesture.hapticDone = true; haptic(14); }
+    }
+
+    function snapBack() {
+      activeCard.style.transition = 'transform 0.28s cubic-bezier(0.22, 1.32, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease';
+      activeCard.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
+      activeCard.style.boxShadow = ''; activeCard.style.borderColor = '';
+      $('tintLeft').style.opacity = '0'; $('tintRight').style.opacity = '0';
+      $('edgeGlow').style.opacity = '0'; $('stampForgot').style.opacity = '0'; $('stampKnown').style.opacity = '0';
+      $('btnForgot').classList.remove('lit'); $('btnKnown').classList.remove('lit');
+      const next = $('cardStackNext');
+      next.style.transition = 'transform 0.28s ease, opacity 0.28s ease';
+      next.style.transform = 'scale(0.94) translate3d(0, 10px, 0)'; next.style.opacity = '0.45';
+      setTimeout(() => { if (!activeGesture && !state.isAnimatingOut) { activeCard.style.transition = ''; activeCard.style.transform = ''; } }, 290);
+    }
+
+    activeCard.addEventListener('pointerdown', e => {
+      if (state.isAnimatingOut || !getActiveCard()) return;
+      if (state.isFlipping) finishFlip();
+      if (e.target.closest('button, a, input, textarea, select, [data-no-flip]')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      if (state.currentFace === 2 && !state.splitView) {
+        const onCanvasZone = !!e.target.closest('#draftCanvas, #canvasWrap');
+        if (e.pointerType === 'pen' && onCanvasZone) return;
+        if (e.pointerType === 'mouse' && state.mouseDrawEnabled && onCanvasZone) return;
+        if (e.pointerType === 'touch') {
+          if (activePenPointers.size > 0) return;
+          if (Date.now() - lastPenActivityTime < 400 && onCanvasZone) return;
+          if (e.width > 32 && e.height > 32) return;
+        }
+      }
+      activeGesture = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastT: Date.now(), startT: Date.now(), dx: 0, dy: 0, vx: 0, mode: 'pending', didDrag: false, hapticDone: false };
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!activeGesture || e.pointerId !== activeGesture.pointerId) return;
+      const g = activeGesture, dx = e.clientX - g.startX, dy = e.clientY - g.startY;
+      const now = Date.now(), dt = Math.max(1, now - g.lastT);
+      g.vx = (e.clientX - g.lastX) / dt; g.lastX = e.clientX; g.lastT = now; g.dx = dx; g.dy = dy;
+      if (g.mode === 'pending' && Math.hypot(dx, dy) >= 7 && Math.abs(dx) >= Math.abs(dy) * 0.65) { g.mode = 'swipe-x'; g.didDrag = true; }
+      if (g.mode === 'swipe-x' && !dragRaf) {
+        dragRaf = requestAnimationFrame(() => { dragRaf = null; if (activeGesture && activeGesture.mode === 'swipe-x') applyDragFrame(activeGesture.dx, activeGesture.dy); });
+      }
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (!activeGesture || e.pointerId !== activeGesture.pointerId) return;
+      const g = activeGesture; activeGesture = null;
+      if (g.mode === 'swipe-x') {
+        const w = activeCard.offsetWidth || 320;
+        const threshold = Math.min(Math.max(w * 0.24, 62), 112);
+        const flick = Math.abs(g.vx) > 0.34 && Math.abs(g.dx) > 32;
+        if (Math.abs(g.dx) >= threshold || flick) commitSwipe(g.dx < 0 ? 'left' : 'right');
+        else snapBack();
+        return;
+      }
+      if (!g.didDrag && Math.hypot(g.dx, g.dy) < 10 && (Date.now() - g.startT) < 420) flipNextFace();
+    });
+    window.addEventListener('pointercancel', e => { if (activeGesture && e.pointerId === activeGesture.pointerId) { activeGesture = null; snapBack(); } });
+
+    // ==================== DUAL-LAYER CANVAS & S PEN ENGINE ====================
+    const bgCanvas = $('paperCanvas'), drawCanvas = $('draftCanvas');
+    const bgCtx = bgCanvas.getContext('2d'), inkCtx = drawCanvas.getContext('2d');
+    const canvasWrap = $('canvasWrap'), penHoverCursor = $('penHoverCursor');
+    let cw = 0, ch = 0, dpr = 1;
+
+    function resizeDraftCanvases() {
+      const r = canvasWrap.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) return;
+      cw = r.width; ch = r.height; dpr = Math.min(window.devicePixelRatio || 1, 3);
+      bgCanvas.width = Math.round(cw * dpr); bgCanvas.height = Math.round(ch * dpr);
+      drawCanvas.width = Math.round(cw * dpr); drawCanvas.height = Math.round(ch * dpr);
+      drawPaperBg(); redrawDraftCanvas();
+    }
+
+    function drawPaperBg() {
+      if (!cw || !ch) return;
+      const cs = getComputedStyle(document.documentElement);
+      const bg = cs.getPropertyValue('--paper-bg').trim(), line = cs.getPropertyValue('--paper-line').trim(), dot = cs.getPropertyValue('--paper-dot').trim();
+      bgCtx.save(); bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgCtx.fillStyle = bg; bgCtx.fillRect(0, 0, cw, ch);
+      const step = 26;
+      if (state.paper === 'line') {
+        bgCtx.strokeStyle = line; bgCtx.lineWidth = 1; bgCtx.beginPath();
+        for (let y = step; y < ch; y += step) { bgCtx.moveTo(0, y + 0.5); bgCtx.lineTo(cw, y + 0.5); }
+        bgCtx.stroke();
+      } else if (state.paper === 'grid') {
+        bgCtx.strokeStyle = line; bgCtx.lineWidth = 1; bgCtx.beginPath();
+        for (let x = step; x < cw; x += step) { bgCtx.moveTo(x + 0.5, 0); bgCtx.lineTo(x + 0.5, ch); }
+        for (let y = step; y < ch; y += step) { bgCtx.moveTo(0, y + 0.5); bgCtx.lineTo(cw, y + 0.5); }
+        bgCtx.stroke();
+      } else if (state.paper === 'dots') {
+        bgCtx.fillStyle = dot;
+        for (let x = step; x < cw; x += step) for (let y = step; y < ch; y += step) { bgCtx.beginPath(); bgCtx.arc(x, y, 1.3, 0, Math.PI * 2); bgCtx.fill(); }
+      }
+      bgCtx.restore();
+    }
+
+    function getInkColor(c) { return c === 'auto' ? getComputedStyle(document.documentElement).getPropertyValue('--ink-auto').trim() : c; }
+    function getCardStrokes(card) { if (!card) return []; if (!Array.isArray(card.draftStrokes)) card.draftStrokes = []; return card.draftStrokes; }
+
+    function renderStroke(ctx, s) {
+      const pts = s.pts; if (!pts || !pts.length) return;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (s.tool === 'eraser') { ctx.globalCompositeOperation = 'destination-out'; ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; }
+      else { ctx.globalCompositeOperation = 'source-over'; const col = getInkColor(s.color); ctx.strokeStyle = col; ctx.fillStyle = col; }
+      const wOf = p => Math.max(1, s.size * (s.tool === 'eraser' ? 3.5 : 1) * ((state.pressureEnabled && p > 0) ? (0.45 + p * 1.15) : 1.0));
+      if (pts.length === 1) { ctx.beginPath(); ctx.arc(pts[0][0] * cw, pts[0][1] * ch, wOf(pts[0][2]) / 2, 0, Math.PI * 2); ctx.fill(); ctx.restore(); return; }
+      if (s.tool === 'pen' && state.pressureEnabled) {
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i];
+          ctx.lineWidth = wOf(((a[2] || 0.5) + (b[2] || 0.5)) * 0.5);
+          ctx.beginPath(); ctx.moveTo(a[0] * cw, a[1] * ch); ctx.lineTo(b[0] * cw, b[1] * ch); ctx.stroke();
+        }
+      } else {
+        ctx.lineWidth = wOf(0.5); ctx.beginPath(); ctx.moveTo(pts[0][0] * cw, pts[0][1] * ch);
+        for (let i = 1; i < pts.length - 1; i++) {
+          ctx.quadraticCurveTo(pts[i][0] * cw, pts[i][1] * ch, (pts[i][0] + pts[i + 1][0]) * 0.5 * cw, (pts[i][1] + pts[i + 1][1]) * 0.5 * ch);
+        }
+        ctx.lineTo(pts[pts.length - 1][0] * cw, pts[pts.length - 1][1] * ch); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function redrawDraftCanvas() {
+      if (!cw || !ch) return;
+      inkCtx.save(); inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0); inkCtx.clearRect(0, 0, cw, ch);
+      const list = getCardStrokes(getActiveCard());
+      list.forEach(s => renderStroke(inkCtx, s));
+      inkCtx.restore();
+      $('canvasEmptyHint').style.display = list.length ? 'none' : 'flex';
+    }
+
+    function pushUndoInk(card) {
+      if (!state.undoInk[card.id]) state.undoInk[card.id] = [];
+      state.undoInk[card.id].push(JSON.stringify(getCardStrokes(card)));
+      if (state.undoInk[card.id].length > 30) state.undoInk[card.id].shift();
+      state.redoInk[card.id] = [];
+    }
+
+    function normPt(ev) {
+      const r = drawCanvas.getBoundingClientRect();
+      return [
+        +Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)).toFixed(4),
+        +Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)).toFixed(4),
+        +(ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5).toFixed(3)
+      ];
+    }
+
+    drawCanvas.addEventListener('contextmenu', e => e.preventDefault());
+    drawCanvas.addEventListener('pointerdown', e => {
+      const c = getActiveCard(); if (!c) return;
+      const canDraw = (e.pointerType === 'pen') || (e.pointerType === 'mouse' && state.mouseDrawEnabled);
+      if (!canDraw) return;
+      if (e.pointerType === 'pen') {
+        activePenPointers.add(e.pointerId); lastPenActivityTime = Date.now();
+        if (activeGesture) { activeGesture = null; snapBack(); }
+      }
+      penHoverCursor.style.display = 'none';
+      try { drawCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+      if (e.pointerType === 'pen' && (e.buttons === 2 || e.buttons === 32 || e.button === 5) && state.tool !== 'eraser') {
+        tempEraser = true; savedTool = state.tool; state.tool = 'eraser';
+      }
+      pushUndoInk(c);
+      isDrawing = true;
+      activeStroke = { tool: state.tool, color: state.color, size: SIZES[state.sizeIdx].px, pts: [normPt(e)] };
+      getCardStrokes(c).push(activeStroke);
+      inkCtx.save(); inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0); renderStroke(inkCtx, activeStroke); inkCtx.restore();
+      $('canvasEmptyHint').style.display = 'none'; updateToolUI();
+    });
+
+    drawCanvas.addEventListener('pointermove', e => {
+      if (e.pointerType === 'pen' && !isDrawing && e.buttons === 0) {
+        const r = drawCanvas.getBoundingClientRect();
+        const sz = Math.max(8, SIZES[state.sizeIdx].px * (state.tool === 'eraser' ? 3.5 : 2));
+        penHoverCursor.style.display = 'block';
+        penHoverCursor.style.left = (e.clientX - r.left) + 'px'; penHoverCursor.style.top = (e.clientY - r.top) + 'px';
+        penHoverCursor.style.width = sz + 'px'; penHoverCursor.style.height = sz + 'px'; return;
+      }
+      if (!isDrawing || !activeStroke) return;
+      if (e.pointerType === 'pen') lastPenActivityTime = Date.now();
+      const evs = (typeof e.getCoalescedEvents === 'function' && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+      for (const ev of evs) activeStroke.pts.push(normPt(ev));
+      redrawDraftCanvas();
+    });
+
+    function finishDraw(e) {
+      if (e.pointerType === 'pen') { activePenPointers.delete(e.pointerId); lastPenActivityTime = Date.now(); }
+      if (!isDrawing) return;
+      isDrawing = false; activeStroke = null;
+      if (tempEraser) { state.tool = savedTool; tempEraser = false; savedTool = null; }
+      const c = getActiveCard();
+      if (c) { const now = Date.now(); c.draftUpdatedAt = now; c.updatedAt = now; }
+      saveState(true); updateToolUI();
+    }
+    drawCanvas.addEventListener('pointerup', finishDraw);
+    drawCanvas.addEventListener('pointercancel', finishDraw);
+    drawCanvas.addEventListener('pointerleave', () => { penHoverCursor.style.display = 'none'; });
+
+    function updateToolUI() {
+      $('btnEraser').classList.toggle('active', state.tool === 'eraser');
+      $('btnSize').textContent = SIZES[state.sizeIdx].label;
+      $('btnPaper').textContent = (PAPERS.find(p => p.id === state.paper) || PAPERS[0]).label;
+      $('btnPressure').classList.toggle('active', state.pressureEnabled);
+      $('btnMouseDraw').classList.toggle('mouse-on', state.mouseDrawEnabled);
+      const c = getActiveCard();
+      $('btnUndoInk').disabled = !(c && state.undoInk[c.id] && state.undoInk[c.id].length);
+      $('btnRedoInk').disabled = !(c && state.redoInk[c.id] && state.redoInk[c.id].length);
+    }
+
+    // ==================== SỰ KIỆN MÀN HÌNH HỌC ====================
+    $('btnOpenLibrary').onclick = () => openLibrary(state.activeDeckId ? 'decks' : 'collections', state.activeCollectionId, state.activeDeckId);
+    $('btnQuickAdd').onclick = () => openCardEditor(null);
+    $('btnUndoSwipe').onclick = undoLastSwipe;
+    $('btnAccount').onclick = () => openAccountModal();
+    $('btnSettings').onclick = () => openSettingsModal();
+    $('btnExitZen').onclick = () => { document.body.classList.remove('zen-mode'); setTimeout(resizeDraftCanvases, 60); };
+    $('btnForgot').onclick = () => commitSwipe('left');
+    $('btnKnown').onclick = () => commitSwipe('right');
+    $('btnFlipNext').onclick = flipNextFace;
+
+    document.querySelectorAll('.filter-pill').forEach(p => {
+      p.onclick = () => { state.filter = p.dataset.filter; state.cardIndex = 0; state.currentFace = 0; clearAllLocks(); render(); };
+    });
+    document.querySelectorAll('.step-pill').forEach(p => {
+      p.onclick = () => flipTo(Number(p.dataset.face));
+    });
+
+    $('btnZoomFront').onclick = e => { e.stopPropagation(); openLightbox(currentFrontImgUrl, 'Mặt trước'); };
+    $('btnZoomBack').onclick = e => { e.stopPropagation(); openLightbox(currentBackImgUrl, 'Mặt giữa / Đáp án'); };
+    $('btnEditCard0').onclick = e => { e.stopPropagation(); const c = getActiveCard(); if (c) openCardEditor(c.id); };
+    $('btnEditCard1').onclick = e => { e.stopPropagation(); const c = getActiveCard(); if (c) openCardEditor(c.id); };
+
+    function speakCard() {
+      if (!('speechSynthesis' in window)) return showToast('Trình duyệt không hỗ trợ TTS');
+      const c = getActiveCard(); if (!c) return;
+      const dk = getDeck(c.deckId);
+      const lang = (dk && dk.lang) || 'vi-VN';
+      const text = (state.currentFace === 1 ? `${c.back || ''}. ${c.backNote || ''}` : (c.front || '')).trim();
+      if (!text) return showToast('Mặt thẻ này chỉ có hình ảnh');
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang; u.rate = (lang === 'zh-CN' ? 0.85 : 1.0) * state.ttsRate;
+        window.speechSynthesis.speak(u);
+      } catch (err) {}
+    }
+    $('btnSpeak0').onclick = e => { e.stopPropagation(); speakCard(); };
+    $('btnSpeak1').onclick = e => { e.stopPropagation(); speakCard(); };
+
+    document.querySelectorAll('.color-dot').forEach(dot => {
+      dot.onclick = () => {
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active'); state.color = dot.dataset.color; state.tool = 'pen'; updateToolUI();
+      };
+    });
+    $('btnSize').onclick = () => { state.sizeIdx = (state.sizeIdx + 1) % SIZES.length; updateToolUI(); };
+    $('btnEraser').onclick = () => { state.tool = state.tool === 'eraser' ? 'pen' : 'eraser'; updateToolUI(); };
+    $('btnPaper').onclick = () => { const i = PAPERS.findIndex(p => p.id === state.paper); state.paper = PAPERS[(i + 1) % PAPERS.length].id; saveState(true); drawPaperBg(); updateToolUI(); };
+    $('btnPressure').onclick = () => { state.pressureEnabled = !state.pressureEnabled; saveState(true); redrawDraftCanvas(); updateToolUI(); };
+    $('btnUndoInk').onclick = () => {
+      const c = getActiveCard(); if (!c || !state.undoInk[c.id] || !state.undoInk[c.id].length) return;
+      if (!state.redoInk[c.id]) state.redoInk[c.id] = [];
+      state.redoInk[c.id].push(JSON.stringify(getCardStrokes(c)));
+      c.draftStrokes = JSON.parse(state.undoInk[c.id].pop());
+      const now = Date.now(); c.draftUpdatedAt = now; c.updatedAt = now;
+      saveState(true); redrawDraftCanvas(); updateToolUI();
+    };
+    $('btnRedoInk').onclick = () => {
+      const c = getActiveCard(); if (!c || !state.redoInk[c.id] || !state.redoInk[c.id].length) return;
+      if (!state.undoInk[c.id]) state.undoInk[c.id] = [];
+      state.undoInk[c.id].push(JSON.stringify(getCardStrokes(c)));
+      c.draftStrokes = JSON.parse(state.redoInk[c.id].pop());
+      const now = Date.now(); c.draftUpdatedAt = now; c.updatedAt = now;
+      saveState(true); redrawDraftCanvas(); updateToolUI();
+    };
+    $('btnClearInk').onclick = () => {
+      const c = getActiveCard(); if (!c || !getCardStrokes(c).length) return;
+      pushUndoInk(c); c.draftStrokes = []; const now = Date.now(); c.draftUpdatedAt = now; c.updatedAt = now;
+      saveState(true); redrawDraftCanvas(); updateToolUI(); showToast('Đã xóa nháp thẻ này');
+    };
+    $('btnMouseDraw').onclick = () => {
+      state.mouseDrawEnabled = !state.mouseDrawEnabled; updateToolUI();
+      showToast(state.mouseDrawEnabled ? 'Đã bật chuột vẽ thử trên PC' : 'Đã tắt chuột vẽ — chuột kéo thẻ bình thường');
+    };
+    $('btnBackFront').onclick = () => flipTo(0);
+
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Escape') {
+        if ($('lightbox').classList.contains('open')) return closeLightbox();
+        if ($('subModalBackdrop').classList.contains('open')) return closeSubModal();
+        if ($('libraryModal').classList.contains('open')) return $('libraryModal').classList.remove('open');
+      }
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if ($('libraryModal').classList.contains('open') || $('subModalBackdrop').classList.contains('open')) return;
+      if (e.code === 'ArrowLeft') commitSwipe('left');
+      else if (e.code === 'ArrowRight') commitSwipe('right');
+      else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); flipNextFace(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undoLastSwipe(); }
+    });
+
+    // ==================== THƯ VIỆN 3 CẤP ====================
+    $('btnCloseLib').onclick = () => $('libraryModal').classList.remove('open');
+    $('libraryModal').onclick = e => { if (e.target === $('libraryModal')) $('libraryModal').classList.remove('open'); };
+
+    function openLibrary(level = 'collections', colId = null, deckId = null) {
+      state.libLevel = level;
+      state.libColId = colId || state.activeCollectionId;
+      state.libDeckId = deckId || state.activeDeckId;
+      state.libSearch = ''; state.libCardFilter = 'all';
+      $('libraryModal').classList.add('open');
+      renderLibrary();
+    }
+
+    function startStudyCollection(colId) {
+      state.studyScope = 'collection'; state.activeCollectionId = colId;
+      state.filter = 'all'; state.cardIndex = 0; state.currentFace = 0;
+      clearAllLocks(); saveState(false); render();
+      $('libraryModal').classList.remove('open');
+      const col = getCol(colId);
+      showToast(`Đang học cả tập: ${col ? col.name : ''}`);
+    }
+
+    function startStudyDeck(deckId) {
+      const dk = getDeck(deckId); if (!dk) return;
+      state.studyScope = 'deck'; state.activeCollectionId = dk.collectionId; state.activeDeckId = dk.id;
+      state.filter = 'all'; state.cardIndex = 0; state.currentFace = 0;
+      clearAllLocks(); saveState(false); render();
+      $('libraryModal').classList.remove('open');
+      showToast(`Đang học bộ: ${dk.name}`);
+    }
+
+    function renderLibrary() {
+      const bc = $('libBreadcrumb'), body = $('libBody'), foot = $('libFooter');
+      foot.style.display = 'none';
+      const curCol = getCol(state.libColId), curDeck = getDeck(state.libDeckId);
+
+      let bcHtml = `<button class="bc-item ${state.libLevel === 'collections' ? 'current' : ''}" id="bcRoot">📚 Tập thẻ</button>`;
+      if (state.libLevel !== 'collections' && curCol) {
+        bcHtml += `<span class="bc-sep">›</span><button class="bc-item ${state.libLevel === 'decks' ? 'current' : ''}" id="bcCol">${escapeHtml(curCol.icon)} ${escapeHtml(curCol.name)}</button>`;
+      }
+      if (state.libLevel === 'cards' && curDeck) {
+        bcHtml += `<span class="bc-sep">›</span><span class="bc-item current">${escapeHtml(curDeck.name)}</span>`;
+      }
+      bc.innerHTML = bcHtml;
+      if ($('bcRoot')) $('bcRoot').onclick = () => { state.libLevel = 'collections'; state.libSearch = ''; renderLibrary(); };
+      if ($('bcCol')) $('bcCol').onclick = () => { state.libLevel = 'decks'; state.libSearch = ''; renderLibrary(); };
+
+      const q = state.libSearch.trim().toLowerCase();
+
+      if (state.libLevel === 'collections') {
+        $('libTitle').textContent = 'Thư viện Tập thẻ';
+        const cols = q ? state.collections.filter(c =>
+          c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q) ||
+          getDecksInCol(c.id).some(d => d.name.toLowerCase().includes(q))
+        ) : state.collections;
+        body.innerHTML = `
+          <div class="lib-toolbar">
+            <input id="libSearchInp" class="lib-search" placeholder="Tìm tập thẻ hoặc bộ thẻ..." value="${escapeHtml(state.libSearch)}" />
+            <button id="btnNewCol" class="btn-primary">＋ Tập thẻ</button>
+          </div>
+          ${cols.length ? cols.map(c => {
+            const dks = getDecksInCol(c.id), cds = getCardsInCol(c.id);
+            const unrem = cds.filter(x => x.status === 'unremembered').length;
+            const rem = cds.filter(x => x.status === 'remembered').length;
+            const pct = cds.length ? Math.round((rem / cds.length) * 100) : 0;
+            return `
+              <div class="entity-card has-accent" style="--card-accent:${escapeHtml(c.color || '#38bdf8')};">
+                <div class="entity-top" data-open-col="${c.id}">
+                  <div class="entity-icon">${escapeHtml(c.icon || '📚')}</div>
+                  <div class="entity-main">
+                    <div class="entity-title">${escapeHtml(c.name)}</div>
+                    ${c.description ? `<div class="entity-desc">${escapeHtml(c.description)}</div>` : ''}
+                    <div class="entity-stats">
+                      <span class="stat-badge">${dks.length} bộ</span>
+                      <span class="stat-badge">${cds.length} thẻ</span>
+                      ${unrem ? `<span class="stat-badge bad">✗ ${unrem}</span>` : ''}
+                      ${rem ? `<span class="stat-badge ok">✓ ${rem}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="prog-track"><div class="prog-fill" style="width:${pct}%;"></div></div>
+                <div class="entity-actions">
+                  <button class="act-chip play" data-study-col="${c.id}">▶ Học cả tập</button>
+                  <button class="act-chip" data-open-col="${c.id}">Mở bộ thẻ</button>
+                  <button class="act-chip" data-edit-col="${c.id}">✎</button>
+                  <button class="act-chip danger" data-del-col="${c.id}">🗑</button>
+                </div>
+              </div>`;
+          }).join('') : `<div style="text-align:center; padding:24px; color:var(--text-muted); font-size:13px;">Chưa có tập thẻ phù hợp.</div>`}
+        `;
+        $('libSearchInp').oninput = e => { state.libSearch = e.target.value; renderLibrary(); };
+        $('btnNewCol').onclick = () => openCollectionEditor(null);
+        body.querySelectorAll('[data-open-col]').forEach(el => el.onclick = () => { state.libLevel = 'decks'; state.libColId = el.dataset.openCol; state.libSearch = ''; renderLibrary(); });
+        body.querySelectorAll('[data-study-col]').forEach(el => el.onclick = () => startStudyCollection(el.dataset.studyCol));
+        body.querySelectorAll('[data-edit-col]').forEach(el => el.onclick = () => openCollectionEditor(el.dataset.editCol));
+        body.querySelectorAll('[data-del-col]').forEach(el => el.onclick = () => openDeleteCollectionModal(el.dataset.delCol));
+        return;
+      }
+
+      if (state.libLevel === 'decks' && curCol) {
+        $('libTitle').textContent = `${curCol.icon} ${curCol.name}`;
+        let dks = getDecksInCol(curCol.id);
+        if (q) dks = dks.filter(d => d.name.toLowerCase().includes(q) || (d.description || '').toLowerCase().includes(q));
+        body.innerHTML = `
+          <div class="lib-toolbar">
+            <input id="libSearchInp" class="lib-search" placeholder="Tìm bộ thẻ..." value="${escapeHtml(state.libSearch)}" />
+            <button id="btnStudyColTop" class="btn-secondary">▶ Học cả tập</button>
+            <button id="btnNewDeck" class="btn-primary">＋ Bộ thẻ</button>
+          </div>
+          ${dks.length ? dks.map(d => {
+            const cds = getCardsInDeck(d.id);
+            const unrem = cds.filter(x => x.status === 'unremembered').length;
+            const rem = cds.filter(x => x.status === 'remembered').length;
+            const pct = cds.length ? Math.round((rem / cds.length) * 100) : 0;
+            const langLbl = d.lang === 'zh-CN' ? '中文' : (d.lang === 'en-US' ? 'EN' : 'VI');
+            return `
+              <div class="entity-card">
+                <div class="entity-top" data-open-deck="${d.id}">
+                  <div class="entity-main">
+                    <div class="entity-title">${escapeHtml(d.name)}</div>
+                    ${d.description ? `<div class="entity-desc">${escapeHtml(d.description)}</div>` : ''}
+                    <div class="entity-stats">
+                      <span class="stat-badge">${langLbl}</span>
+                      <span class="stat-badge">${cds.length} thẻ</span>
+                      ${unrem ? `<span class="stat-badge bad">✗ ${unrem}</span>` : ''}
+                      ${rem ? `<span class="stat-badge ok">✓ ${rem}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="prog-track"><div class="prog-fill" style="width:${pct}%;"></div></div>
+                <div class="entity-actions">
+                  <button class="act-chip play" data-study-deck="${d.id}">▶ Học</button>
+                  <button class="act-chip" data-open-deck="${d.id}">📋 Xem thẻ</button>
+                  <button class="act-chip" data-edit-deck="${d.id}">✎</button>
+                  <button class="act-chip danger" data-del-deck="${d.id}">🗑</button>
+                </div>
+              </div>`;
+          }).join('') : `<div style="text-align:center; padding:24px; color:var(--text-muted); font-size:13px;">Tập thẻ này chưa có bộ thẻ nào.</div>`}
+        `;
+        $('libSearchInp').oninput = e => { state.libSearch = e.target.value; renderLibrary(); };
+        $('btnStudyColTop').onclick = () => startStudyCollection(curCol.id);
+        $('btnNewDeck').onclick = () => openDeckEditor(null, curCol.id);
+        body.querySelectorAll('[data-open-deck]').forEach(el => el.onclick = () => { state.libLevel = 'cards'; state.libDeckId = el.dataset.openDeck; state.libSearch = ''; state.libCardFilter = 'all'; renderLibrary(); });
+        body.querySelectorAll('[data-study-deck]').forEach(el => el.onclick = () => startStudyDeck(el.dataset.studyDeck));
+        body.querySelectorAll('[data-edit-deck]').forEach(el => el.onclick = () => openDeckEditor(el.dataset.editDeck));
+        body.querySelectorAll('[data-del-deck]').forEach(el => el.onclick = () => openDeleteDeckModal(el.dataset.delDeck));
+        return;
+      }
+
+      if (state.libLevel === 'cards' && curDeck) {
+        $('libTitle').textContent = curDeck.name;
+        let cds = getCardsInDeck(curDeck.id);
+        if (state.libCardFilter !== 'all') cds = cds.filter(c => c.status === state.libCardFilter);
+        if (q) cds = cds.filter(c => (c.front || '').toLowerCase().includes(q) || (c.back || '').toLowerCase().includes(q));
+        body.innerHTML = `
+          <div class="lib-toolbar">
+            <input id="libSearchInp" class="lib-search" placeholder="Tìm thẻ..." value="${escapeHtml(state.libSearch)}" />
+            <button id="btnStudyDeckTop" class="btn-secondary">▶ Học bộ</button>
+            <button id="btnNewCardInDeck" class="btn-primary">＋ Tạo thẻ</button>
+          </div>
+          <div class="filter-strip">
+            <button class="filter-pill ${state.libCardFilter === 'all' ? 'active-all' : ''}" data-lcf="all">Tất cả</button>
+            <button class="filter-pill ${state.libCardFilter === 'unremembered' ? 'active-unremembered' : ''}" data-lcf="unremembered">Chưa nhớ</button>
+            <button class="filter-pill ${state.libCardFilter === 'remembered' ? 'active-remembered' : ''}" data-lcf="remembered">Đã nhớ</button>
+          </div>
+          ${cds.length ? cds.map((c, i) => `
+            <div class="list-row">
+              <div class="row-thumbs">
+                ${c.frontImgId ? `<div class="thumb-box"><img data-thumb="${c.frontImgId}" alt="T" /><span class="thumb-badge">T</span></div>` : ''}
+                ${c.backImgId ? `<div class="thumb-box"><img data-thumb="${c.backImgId}" alt="S" /><span class="thumb-badge">S</span></div>` : ''}
+              </div>
+              <div class="list-row-main">
+                <div class="list-row-title">${i + 1}. ${escapeHtml(c.front || (c.frontImgId ? '🖼 [Thẻ ảnh]' : '—'))}</div>
+                <div class="list-row-sub">
+                  ${escapeHtml(c.back || (c.backImgId ? '🖼 [Ảnh đáp án]' : '—'))}
+                  · ${c.status === 'remembered' ? 'Đã nhớ' : (c.status === 'unremembered' ? 'Chưa nhớ' : 'Mới')}
+                  ${(c.draftStrokes && c.draftStrokes.length) ? ' · ✏️' : ''}
+                </div>
+              </div>
+              <div class="row-btns">
+                <button class="tb-btn" data-ed-c="${c.id}">✎</button>
+                <button class="tb-btn" data-mv-c="${c.id}">⇄</button>
+                <button class="tb-btn" data-dl-c="${c.id}" style="color:var(--forgot);">🗑</button>
+              </div>
+            </div>
+          `).join('') : `<div style="text-align:center; padding:24px; color:var(--text-muted); font-size:13px;">Chưa có thẻ nào phù hợp.</div>`}
+        `;
+        body.querySelectorAll('img[data-thumb]').forEach(imgEl => {
+          ImageStore.get(imgEl.dataset.thumb).then(url => { if (url) imgEl.src = url; });
+        });
+        $('libSearchInp').oninput = e => { state.libSearch = e.target.value; renderLibrary(); };
+        $('btnStudyDeckTop').onclick = () => startStudyDeck(curDeck.id);
+        $('btnNewCardInDeck').onclick = () => openCardEditor(null, curDeck.id);
+        body.querySelectorAll('[data-lcf]').forEach(b => b.onclick = () => { state.libCardFilter = b.dataset.lcf; renderLibrary(); });
+        body.querySelectorAll('[data-ed-c]').forEach(b => b.onclick = () => openCardEditor(b.dataset.edC, curDeck.id));
+        body.querySelectorAll('[data-mv-c]').forEach(b => b.onclick = () => openMoveCardModal(b.dataset.mvC));
+        body.querySelectorAll('[data-dl-c]').forEach(b => b.onclick = async () => {
+          const cid = b.dataset.dlC;
+          state.tombstones[cid] = Date.now();
+          state.cards = state.cards.filter(x => x.id !== cid);
+          saveState(true); await ImageStore.gcImages(getUsedImageIds());
+          render(); renderLibrary(); showToast('Đã xóa thẻ');
+        });
+      }
+    }
+
+    // ==================== SUB-MODAL HELPERS ====================
+    function openSubModal(title) {
+      state.cardFormMode = false;
+      $('subModalTitle').textContent = title;
+      $('subModalFooter').style.display = 'none';
+      $('subModalBackdrop').classList.add('open');
+    }
+    function closeSubModal() { state.cardFormMode = false; $('subModalBackdrop').classList.remove('open'); }
+    $('btnCloseSub').onclick = closeSubModal;
+    $('subModalBackdrop').onclick = e => { if (e.target === $('subModalBackdrop')) closeSubModal(); };
+
+    // TÀI KHOẢN GMAIL & ĐỒNG BỘ ĐÁM MÂY
+    function openAccountModal() {
+      if (typeof window.__renderAccountModal === 'function') {
+        window.__renderAccountModal();
+      } else {
+        openSubModal('Tài khoản Gmail & Đồng bộ');
+        $('subModalBody').innerHTML = `<div class="warn-banner">Đang tải mô-đun Firebase Auth &amp; Firestore... Vui lòng thử lại sau giây lát (hoặc kiểm tra kết nối mạng).</div>`;
+      }
+    }
+
+    // TẬP THẺ / BỘ THẺ / THẺ CRUD
+    function openCollectionEditor(colId = null) {
+      const existing = colId ? getCol(colId) : null;
+      let selIcon = existing ? existing.icon : '📚', selColor = existing ? existing.color : '#38bdf8';
+      openSubModal(existing ? 'Sửa Tập thẻ' : 'Tạo Tập thẻ mới');
+      $('subModalBody').innerHTML = `
+        <div class="field"><label>Tên Tập thẻ *</label><input id="colName" placeholder="VD: Y khoa Lâm sàng" value="${escapeHtml(existing ? existing.name : '')}" /></div>
+        <div class="field"><label>Mô tả ngắn</label><textarea id="colDesc">${escapeHtml(existing ? existing.description || '' : '')}</textarea></div>
+        <div class="field"><label>Chọn biểu tượng</label><div class="emoji-grid" id="emojiGrid">${EMOJI_CHOICES.map(ic => `<button type="button" class="emoji-opt ${ic === selIcon ? 'active' : ''}" data-ic="${ic}">${ic}</button>`).join('')}</div></div>
+        <div class="field"><label>Màu nhấn</label><div class="swatch-row" id="swatchRow">${COLOR_CHOICES.map(cl => `<button type="button" class="swatch-opt ${cl === selColor ? 'active' : ''}" data-cl="${cl}" style="background:${cl};"></button>`).join('')}</div></div>
+      `;
+      $('subModalFooter').style.display = 'flex';
+      $('subModalFooter').innerHTML = `<button class="btn-secondary" id="btnCancelSub">Hủy</button><button class="btn-primary" id="btnSaveCol">Lưu tập thẻ</button>`;
+      $('emojiGrid').querySelectorAll('.emoji-opt').forEach(b => b.onclick = () => { selIcon = b.dataset.ic; $('emojiGrid').querySelectorAll('.emoji-opt').forEach(x => x.classList.toggle('active', x.dataset.ic === selIcon)); });
+      $('swatchRow').querySelectorAll('.swatch-opt').forEach(b => b.onclick = () => { selColor = b.dataset.cl; $('swatchRow').querySelectorAll('.swatch-opt').forEach(x => x.classList.toggle('active', x.dataset.cl === selColor)); });
+      $('btnCancelSub').onclick = closeSubModal;
+      $('btnSaveCol').onclick = () => {
+        const name = $('colName').value.trim(); if (!name) return showToast('Vui lòng nhập tên tập thẻ!');
+        const now = Date.now(), description = $('colDesc').value.trim();
+        if (existing) { Object.assign(existing, { name, description, icon: selIcon, color: selColor, updatedAt: now }); showToast('Đã cập nhật tập thẻ'); }
+        else { const nc = { id: uid('col'), name, icon: selIcon, color: selColor, description, createdAt: now, updatedAt: now }; state.collections.push(nc); state.libColId = nc.id; showToast('Đã tạo tập thẻ mới'); }
+        saveState(true); closeSubModal(); render(); if ($('libraryModal').classList.contains('open')) renderLibrary();
+      };
+    }
+
+    function openDeleteCollectionModal(colId) {
+      const col = getCol(colId); if (!col) return;
+      const dks = getDecksInCol(colId), cds = getCardsInCol(colId);
+      const others = state.collections.filter(x => x.id !== colId);
+      openSubModal(`Xóa tập thẻ "${col.name}"`);
+      $('subModalBody').innerHTML = `
+        <div style="font-size:13px; line-height:1.5;">Tập thẻ này đang có <strong>${dks.length} bộ thẻ</strong> và <strong>${cds.length} thẻ flashcard</strong>.</div>
+        ${dks.length && others.length ? `
+          <div class="field"><label>Chuyển toàn bộ bộ thẻ sang tập khác rồi xóa</label><select id="moveColTarget">${others.map(o => `<option value="${o.id}">${escapeHtml(o.icon)} ${escapeHtml(o.name)}</option>`).join('')}</select></div>
+          <button class="btn-secondary" id="btnMoveAndDelCol">Chuyển bộ thẻ &amp; Xóa tập</button>
+        ` : ''}
+      `;
+      $('subModalFooter').style.display = 'flex';
+      $('subModalFooter').innerHTML = `<button class="btn-secondary" id="btnCancelSub">Hủy</button><button class="btn-danger" id="btnDelColAll">Xóa toàn bộ bên trong</button>`;
+      $('btnCancelSub').onclick = closeSubModal;
+      if ($('btnMoveAndDelCol')) $('btnMoveAndDelCol').onclick = () => {
+        const targetId = $('moveColTarget').value, now = Date.now();
+        dks.forEach(d => { d.collectionId = targetId; d.updatedAt = now; });
+        state.tombstones[colId] = now;
+        state.collections = state.collections.filter(x => x.id !== colId);
+        if (state.activeCollectionId === colId) state.activeCollectionId = targetId;
+        saveState(true); closeSubModal(); render(); renderLibrary(); showToast('Đã chuyển bộ thẻ & xóa tập');
+      };
+      $('btnDelColAll').onclick = async () => {
+        const now = Date.now(), dIds = new Set(dks.map(d => d.id));
+        cds.forEach(c => { state.tombstones[c.id] = now; });
+        dks.forEach(d => { state.tombstones[d.id] = now; });
+        state.tombstones[colId] = now;
+        state.cards = state.cards.filter(c => !dIds.has(c.deckId));
+        state.decks = state.decks.filter(d => d.collectionId !== colId);
+        state.collections = state.collections.filter(x => x.id !== colId);
+        ensureValidSelection(); saveState(true); await ImageStore.gcImages(getUsedImageIds());
+        closeSubModal(); render(); renderLibrary(); showToast('Đã xóa tập thẻ và dữ liệu bên trong');
+      };
+    }
+
+    function openDeckEditor(deckId = null, defaultColId = state.activeCollectionId) {
+      const existing = deckId ? getDeck(deckId) : null;
+      const selCol = existing ? existing.collectionId : (defaultColId || (state.collections[0] && state.collections[0].id));
+      openSubModal(existing ? 'Sửa / Chuyển Bộ thẻ' : 'Tạo Bộ thẻ mới');
+      $('subModalBody').innerHTML = `
+        <div class="field"><label>Thuộc Tập thẻ *</label><select id="dkCol">${state.collections.map(c => `<option value="${c.id}" ${c.id === selCol ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Tên Bộ thẻ *</label><input id="dkName" value="${escapeHtml(existing ? existing.name : '')}" /></div>
+        <div class="field"><label>Ngôn ngữ phát âm TTS</label><select id="dkLang">
+          <option value="vi-VN" ${(!existing || existing.lang === 'vi-VN') ? 'selected' : ''}>Tiếng Việt (vi-VN)</option>
+          <option value="zh-CN" ${(existing && existing.lang === 'zh-CN') ? 'selected' : ''}>Tiếng Trung (zh-CN)</option>
+          <option value="en-US" ${(existing && existing.lang === 'en-US') ? 'selected' : ''}>Tiếng Anh (en-US)</option>
+        </select></div>
+        <div class="field"><label>Mô tả ngắn</label><textarea id="dkDesc">${escapeHtml(existing ? existing.description || '' : '')}</textarea></div>
+      `;
+      $('subModalFooter').style.display = 'flex';
+      $('subModalFooter').innerHTML = `<button class="btn-secondary" id="btnCancelSub">Hủy</button><button class="btn-primary" id="btnSaveDeck">Lưu bộ thẻ</button>`;
+      $('btnCancelSub').onclick = closeSubModal;
+      $('btnSaveDeck').onclick = () => {
+        const name = $('dkName').value.trim(); if (!name) return showToast('Vui lòng nhập tên bộ thẻ!');
+        const now = Date.now(), collectionId = $('dkCol').value, lang = $('dkLang').value, description = $('dkDesc').value.trim();
+        if (existing) { Object.assign(existing, { collectionId, name, lang, description, updatedAt: now }); showToast('Đã cập nhật bộ thẻ'); }
+        else { const nd = { id: uid('dk'), collectionId, name, lang, description, createdAt: now, updatedAt: now }; state.decks.push(nd); state.libDeckId = nd.id; showToast('Đã tạo bộ thẻ mới'); }
+        saveState(true); closeSubModal(); render(); if ($('libraryModal').classList.contains('open')) renderLibrary();
+      };
+    }
+
+    function openDeleteDeckModal(deckId) {
+      const dk = getDeck(deckId); if (!dk) return;
+      const cds = getCardsInDeck(deckId);
+      openSubModal('Xóa bộ thẻ?');
+      $('subModalBody').innerHTML = `<div style="font-size:13px; line-height:1.5;">Xóa bộ thẻ <strong>"${escapeHtml(dk.name)}"</strong> cùng toàn bộ <strong>${cds.length} thẻ flashcard</strong>?</div>`;
+      $('subModalFooter').style.display = 'flex';
+      $('subModalFooter').innerHTML = `<button class="btn-secondary" id="btnCancelSub">Hủy</button><button class="btn-danger" id="btnConfirmDelDk">Xóa bộ thẻ</button>`;
+      $('btnCancelSub').onclick = closeSubModal;
+      $('btnConfirmDelDk').onclick = async () => {
+        const now = Date.now();
+        cds.forEach(c => { state.tombstones[c.id] = now; });
+        state.tombstones[deckId] = now;
+        state.cards = state.cards.filter(c => c.deckId !== deckId);
+        state.decks = state.decks.filter(d => d.id !== deckId);
+        ensureValidSelection(); saveState(true); await ImageStore.gcImages(getUsedImageIds());
+        closeSubModal(); render(); renderLibrary(); showToast('Đã xóa bộ thẻ');
+      };
+    }
+
+    function openMoveCardModal(cardId) {
+      const c = state.cards.find(x => x.id === cardId); if (!c) return;
+      const dk = getDeck(c.deckId);
+      const selColId = dk ? dk.collectionId : (state.collections[0] && state.collections[0].id);
+      openSubModal('Di chuyển thẻ');
+      $('subModalBody').innerHTML = `
+        <div class="field"><label>Tập thẻ đích</label><select id="mvCol">${state.collections.map(col => `<option value="${col.id}" ${col.id === selColId ? 'selected' : ''}>${escapeHtml(col.icon)} ${escapeHtml(col.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Bộ thẻ đích</label><select id="mvDeck"></select></div>
+      `;
+      function syncMvDecks() {
+        $('mvDeck').innerHTML = getDecksInCol($('mvCol').value).map(d => `<option value="${d.id}" ${d.id === c.deckId ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('');
+      }
+      $('mvCol').onchange = syncMvDecks; syncMvDecks();
+      $('subModalFooter').style.display = 'flex';
+      $('subModalFooter').innerHTML = `<button class="btn-secondary" id="btnCancelSub">Hủy</button><button class="btn-primary" id="btnDoMove">Di chuyển</button>`;
+      $('btnCancelSub').onclick = closeSubModal;
+      $('btnDoMove').onclick = () => {
+        const targetDeckId = $('mvDeck').value; if (!targetDeckId) return showToast('Tập thẻ này chưa có bộ thẻ!');
+        c.deckId = targetDeckId; c.updatedAt = Date.now();
+        saveState(true); closeSubModal(); render(); renderLibrary(); showToast('Đã di chuyển thẻ!');
+      };
+    }
+
+    // ==================== TẠO / SỬA THẺ (CÓ ẢNH 4 CÁCH) ====================
+    async function openCardEditor(editCardId = null, defaultDeckId = state.activeDeckId) {
+      if (!state.decks.length) { showToast('Hãy tạo ít nhất 1 bộ thẻ trước!'); return openLibrary('collections'); }
+      const existing = editCardId ? state.cards.find(x => x.id === editCardId) : null;
+      const targetDeck = existing ? getDeck(existing.deckId) : (getDeck(defaultDeckId) || state.decks[0]);
+      const initColId = targetDeck ? targetDeck.collectionId : state.collections[0].id;
+      const initDeckId = targetDeck ? targetDeck.id : state.decks[0].id;
+
+      state.formPasteSide = 'front'; state.formFrontImg = null; state.formBackImg = null;
+      if (existing && existing.frontImgId) {
+        const url = await ImageStore.get(existing.frontImgId), m = ImageStore.meta.get(existing.frontImgId) || {};
+        if (url) state.formFrontImg = { id: existing.frontImgId, dataUrl: url, width: m.width || 0, height: m.height || 0, bytes: m.bytes || Math.round(url.length * 0.75), isNew: false };
+      }
+      if (existing && existing.backImgId) {
+        const url = await ImageStore.get(existing.backImgId), m = ImageStore.meta.get(existing.backImgId) || {};
+        if (url) state.formBackImg = { id: existing.backImgId, dataUrl: url, width: m.width || 0, height: m.height || 0, bytes: m.bytes || Math.round(url.length * 0.75), isNew: false };
+      }
+
+      openSubModal(existing ? 'Sửa thẻ Flashcard' : 'Tạo thẻ Flashcard mới');
+      state.cardFormMode = true;
+      $('subModalBody').innerHTML = `
+        <div style="display:flex; gap:8px;">
+          <div class="field" style="flex:1;"><label>Tập thẻ</label><select id="fCol">${state.collections.map(c => `<option value="${c.id}" ${c.id === initColId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('')}</select></div>
+          <div class="field" style="flex:1;"><label>Bộ thẻ</label><select id="fDeck"></select></div>
+        </div>
+        <div class="side-editor-box front">
+          <div class="side-editor-title"><span>1. Mặt trước</span><span style="font-size:10px; color:var(--text-muted);">Chữ hoặc ảnh</span></div>
+          <div class="field"><textarea id="fFront" placeholder="Câu hỏi, từ vựng...">${escapeHtml(existing ? existing.front || '' : '')}</textarea></div>
+          <div class="field"><input id="fFrontNote" placeholder="Ghi chú phụ / Pinyin" value="${escapeHtml(existing ? existing.frontNote || '' : '')}" /></div>
+          <div id="dzFront" class="dropzone">
+            <div class="dz-actions">
+              <button type="button" id="btnPickFront" class="dz-btn">🖼 Chọn ảnh</button>
+              <button type="button" id="btnCamFront" class="dz-btn">📷 Chụp</button>
+              <button type="button" id="btnPasteFront" class="dz-btn">📋 Dán</button>
+              <button type="button" id="btnDelFront" class="dz-btn danger" style="display:none;">🗑 Xóa</button>
+            </div>
+            <div class="dz-hint">Kéo thả ảnh vào đây hoặc nhấn Ctrl+V</div>
+            <div id="pvWrapFront" class="dz-preview-wrap" style="display:none;"><img id="pvImgFront" alt="Ảnh mặt trước" /></div>
+            <div id="dzMetaFront" class="dz-meta" style="display:none;"></div>
+            <input type="file" id="inpFileFront" accept="image/*" style="display:none;" />
+            <input type="file" id="inpCamFront" accept="image/*" capture="environment" style="display:none;" />
+          </div>
+        </div>
+        <div class="side-editor-box back">
+          <div class="side-editor-title"><span>2. Mặt giữa / Đáp án</span><span style="font-size:10px; color:var(--text-muted);">Chữ hoặc ảnh</span></div>
+          <div class="field"><textarea id="fBack" placeholder="Đáp án...">${escapeHtml(existing ? existing.back || '' : '')}</textarea></div>
+          <div class="field"><textarea id="fBackNote" placeholder="Giải thích / ví dụ thêm">${escapeHtml(existing ? existing.backNote || '' : '')}</textarea></div>
+          <div id="dzBack" class="dropzone">
+            <div class="dz-actions">
+              <button type="button" id="btnPickBack" class="dz-btn">🖼 Chọn ảnh</button>
+              <button type="button" id="btnCamBack" class="dz-btn">📷 Chụp</button>
+              <button type="button" id="btnPasteBack" class="dz-btn">📋 Dán</button>
+              <button type="button" id="btnDelBack" class="dz-btn danger" style="display:none;">🗑 Xóa</button>
+            </div>
+            <div class="dz-hint">Kéo thả ảnh vào đây hoặc nhấn Ctrl+V</div>
+            <div id="pvWrapBack" class="dz-preview-wrap" style="display:none;"><img id="pvImgBack" alt="Ảnh mặt sau" /></div>
+            <div id="dzMetaBack" class="dz-meta" style="display:none;"></div>
+            <input type="file" id="inpFileBack" accept="image/*" style="display:none;" />
+            <input type="file" id="inpCamBack" accept="image/*" capture="environment" style="display:none;" />
+          </div>
+        </div>
+      `;
+      $('subModalFooter').style.display = 'flex';
+      $('subModalFooter').innerHTML = `
+        <button class="btn-secondary" id="btnCancelSub">Hủy</button>
+        ${!existing ? `<button class="btn-secondary" id="btnSaveAndMore" style="border-color:var(--accent-border); color:var(--accent);">Lưu &amp; thêm tiếp</button>` : ''}
+        <button class="btn-primary" id="btnSaveCard">Lưu thẻ</button>
+      `;
+
+      function syncDeckDropdown(pref) {
+        const list = getDecksInCol($('fCol').value);
+        $('fDeck').innerHTML = list.length ? list.map(d => `<option value="${d.id}" ${d.id === pref ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('') : `<option value="">(Tập thẻ chưa có bộ)</option>`;
+      }
+      syncDeckDropdown(initDeckId);
+      $('fCol').onchange = () => syncDeckDropdown('');
+
+      function updateDz(side) {
+        const cap = side === 'front' ? 'Front' : 'Back', info = side === 'front' ? state.formFrontImg : state.formBackImg;
+        const dz = $('dz' + cap); if (!dz) return;
+        dz.classList.toggle('paste-target', state.formPasteSide === side);
+        if (info && info.dataUrl) {
+          $('pvWrap' + cap).style.display = 'flex'; $('pvImg' + cap).src = info.dataUrl;
+          $('dzMeta' + cap).textContent = `${formatBytes(info.bytes)}${info.width ? ` · ${info.width}×${info.height}` : ''}`;
+          $('dzMeta' + cap).style.display = 'block'; $('btnDel' + cap).style.display = 'inline-flex';
+        } else {
+          $('pvWrap' + cap).style.display = 'none'; $('pvImg' + cap).removeAttribute('src');
+          $('dzMeta' + cap).style.display = 'none'; $('btnDel' + cap).style.display = 'none';
+        }
+      }
+
+      async function handleImg(side, file) {
+        try {
+          const res = await compressImageFile(file);
+          if (side === 'front') state.formFrontImg = { ...res, isNew: true }; else state.formBackImg = { ...res, isNew: true };
+          updateDz(side); showToast(`Đã nén ảnh (${formatBytes(res.bytes)})`);
+        } catch (err) { showToast(err.message || 'Lỗi xử lý ảnh'); }
+      }
+
+      ['front', 'back'].forEach(side => {
+        const cap = side === 'front' ? 'Front' : 'Back';
+        $('btnPick' + cap).onclick = () => { state.formPasteSide = side; $('inpFile' + cap).value = ''; $('inpFile' + cap).click(); };
+        $('btnCam' + cap).onclick = () => { state.formPasteSide = side; $('inpCam' + cap).value = ''; $('inpCam' + cap).click(); };
+        $('btnPaste' + cap).onclick = async () => {
+          state.formPasteSide = side; updateDz('front'); updateDz('back');
+          if (!navigator.clipboard || !navigator.clipboard.read) return showToast('Hãy nhấn Ctrl+V để dán ảnh!');
+          try {
+            const items = await navigator.clipboard.read();
+            for (const it of items) { const t = it.types.find(x => x.startsWith('image/')); if (t) return handleImg(side, await it.getType(t)); }
+            showToast('Clipboard không có ảnh');
+          } catch (err) { showToast('Hãy nhấn Ctrl+V để dán ảnh!'); }
+        };
+        $('btnDel' + cap).onclick = () => { if (side === 'front') state.formFrontImg = null; else state.formBackImg = null; updateDz(side); };
+        $('inpFile' + cap).onchange = e => { if (e.target.files[0]) handleImg(side, e.target.files[0]); };
+        $('inpCam' + cap).onchange = e => { if (e.target.files[0]) handleImg(side, e.target.files[0]); };
+        const dz = $('dz' + cap);
+        dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+        dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleImg(side, e.dataTransfer.files[0]); });
+      });
+      $('fFront').addEventListener('focus', () => { state.formPasteSide = 'front'; updateDz('front'); updateDz('back'); });
+      $('fBack').addEventListener('focus', () => { state.formPasteSide = 'back'; updateDz('front'); updateDz('back'); });
+      updateDz('front'); updateDz('back');
+
+      $('btnCancelSub').onclick = closeSubModal;
+      async function saveCard(keepOpen) {
+        const deckId = $('fDeck').value; if (!deckId) return showToast('Vui lòng chọn bộ thẻ hợp lệ!');
+        const front = $('fFront').value.trim(), back = $('fBack').value.trim();
+        const frontNote = $('fFrontNote').value.trim(), backNote = $('fBackNote').value.trim();
+        if (!front && !state.formFrontImg) return showToast('Mặt trước cần chữ hoặc ảnh!');
+        if (!back && !state.formBackImg) return showToast('Mặt giữa cần chữ hoặc ảnh!');
+
+        let frontImgId = existing ? existing.frontImgId : null, backImgId = existing ? existing.backImgId : null;
+        if (!state.formFrontImg) frontImgId = null;
+        else if (state.formFrontImg.isNew) { frontImgId = uid('img'); await ImageStore.put(frontImgId, state.formFrontImg.dataUrl, state.formFrontImg); }
+        else frontImgId = state.formFrontImg.id;
+        if (!state.formBackImg) backImgId = null;
+        else if (state.formBackImg.isNew) { backImgId = uid('img'); await ImageStore.put(backImgId, state.formBackImg.dataUrl, state.formBackImg); }
+        else backImgId = state.formBackImg.id;
+
+        const now = Date.now();
+        if (existing) { Object.assign(existing, { deckId, front, back, frontNote, backNote, frontImgId, backImgId, updatedAt: now }); showToast('Đã cập nhật thẻ!'); }
+        else { const nc = makeCard(deckId, front, back, frontNote, backNote, frontImgId, backImgId); state.cards.push(nc); state.activeDeckId = deckId; state.activeCollectionId = getDeck(deckId).collectionId; showToast('Đã tạo thẻ mới!'); }
+        saveState(true); await ImageStore.gcImages(getUsedImageIds());
+        render(); if ($('libraryModal').classList.contains('open')) renderLibrary();
+        if (keepOpen) openCardEditor(null, deckId); else closeSubModal();
+      }
+      $('btnSaveCard').onclick = () => saveCard(false);
+      if ($('btnSaveAndMore')) $('btnSaveAndMore').onclick = () => saveCard(true);
+    }
+
+    document.addEventListener('paste', async e => {
+      if (!state.cardFormMode || !$('subModalBackdrop').classList.contains('open')) return;
+      const items = e.clipboardData && e.clipboardData.items; if (!items) return;
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          e.preventDefault();
+          const blob = it.getAsFile();
+          if (blob) {
+            try {
+              const res = await compressImageFile(blob);
+              if (state.formPasteSide === 'back') state.formBackImg = { ...res, isNew: true };
+              else state.formFrontImg = { ...res, isNew: true };
+              const cap = state.formPasteSide === 'back' ? 'Back' : 'Front';
+              $('pvWrap' + cap).style.display = 'flex'; $('pvImg' + cap).src = res.dataUrl;
+              $('dzMeta' + cap).textContent = `${formatBytes(res.bytes)} · ${res.width}×${res.height}`;
+              $('dzMeta' + cap).style.display = 'block'; $('btnDel' + cap).style.display = 'inline-flex';
+              showToast(`Đã dán & nén ảnh (${formatBytes(res.bytes)})`);
+            } catch (err) {}
+          }
+          return;
+        }
+      }
+    });
+
+    // ==================== CÀI ĐẶT & SAO LƯU JSON 3 CẤP ====================
+    async function openSettingsModal() {
+      const stats = await ImageStore.getStats();
+      openSubModal('Cài đặt & Sao lưu');
+      $('subModalBody').innerHTML = `
+        <div class="setting-row">
+          <div><strong>Tài khoản &amp; Đồng bộ Gmail</strong><small>${state.user ? escapeHtml(state.user.email) : 'Chưa đăng nhập (lưu cục bộ)'}</small></div>
+          <button id="sAcc" class="btn-secondary">${state.user ? 'Quản lý' : 'Đăng nhập'}</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Giao diện</strong><small>Mặc định AMOLED Dark</small></div>
+          <button id="sTheme" class="btn-secondary">${state.theme === 'dark' ? 'AMOLED Dark' : 'Light Mode'}</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Chế độ học (Split View)</strong><small>Chia đôi thẻ &amp; mặt nháp</small></div>
+          <button id="sSplit" class="btn-secondary">${state.splitView ? 'BẬT' : 'TẮT'}</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Zen Mode</strong><small>Ẩn header &amp; thanh lọc khi học</small></div>
+          <button id="sZen" class="btn-secondary">Bật Zen</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Rung phản hồi (Haptic)</strong><small>Rung nhẹ khi qua ngưỡng kéo</small></div>
+          <button id="sHaptic" class="btn-secondary">${state.hapticEnabled ? 'BẬT' : 'TẮT'}</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Hiệu ứng pháo hoa / xung đỏ</strong><small>Tia sáng xanh khi nhớ, xung đỏ khi quên</small></div>
+          <button id="sFx" class="btn-secondary">${state.fxEnabled ? 'BẬT' : 'TẮT'}</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Tốc độ đọc TTS</strong><small>Hiện tại: ${state.ttsRate.toFixed(1)}x</small></div>
+          <button id="sTts" class="btn-secondary">Đổi tốc độ</button>
+        </div>
+        <div class="setting-row">
+          <div><strong>Bộ nhớ ảnh (ImageStore)</strong><small>${stats.count} ảnh · ~${formatBytes(stats.bytes)} · ${stats.backend}</small></div>
+          <button id="sGc" class="btn-secondary">Dọn rác</button>
+        </div>
+        <div style="border-top:1px solid var(--border-soft); padding-top:8px; display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:12px; font-weight:800;">Sao lưu / Phục hồi JSON 3 cấp (nhúng ảnh)</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btnExpAll" class="btn-primary">⬇ Xuất toàn bộ JSON</button>
+            <button id="btnImpMerge" class="btn-secondary">⬆ Nhập (Hợp nhất)</button>
+            <button id="btnImpReplace" class="btn-secondary" style="color:var(--forgot);">⬆ Nhập (Ghi đè)</button>
+            <input type="file" id="inpJsonFile" accept="application/json" style="display:none;" />
+          </div>
+        </div>
+      `;
+
+      $('sAcc').onclick = () => openAccountModal();
+      $('sTheme').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); drawPaperBg(); redrawDraftCanvas(); saveState(false); openSettingsModal(); };
+      $('sSplit').onclick = () => { state.splitView = !state.splitView; clearAllLocks(); mountDraftModule(); render(); openSettingsModal(); };
+      $('sZen').onclick = () => { closeSubModal(); document.body.classList.add('zen-mode'); setTimeout(resizeDraftCanvases, 60); };
+      $('sHaptic').onclick = () => { state.hapticEnabled = !state.hapticEnabled; saveState(false); openSettingsModal(); };
+      $('sFx').onclick = () => { state.fxEnabled = !state.fxEnabled; saveState(false); openSettingsModal(); };
+      $('sTts').onclick = () => { const rs = [0.8, 1.0, 1.2, 1.4]; state.ttsRate = rs[(rs.indexOf(state.ttsRate) + 1) % rs.length]; saveState(false); openSettingsModal(); };
+      $('sGc').onclick = async () => { await ImageStore.gcImages(getUsedImageIds()); openSettingsModal(); showToast('Đã dọn sạch ảnh mồ côi!'); };
+
+      $('btnExpAll').onclick = async () => {
+        showToast('Đang đóng gói ảnh vào JSON...');
+        const cardsOut = JSON.parse(JSON.stringify(state.cards));
+        for (const c of cardsOut) {
+          if (c.frontImgId) c.frontImgData = await ImageStore.get(c.frontImgId);
+          if (c.backImgId) c.backImgData = await ImageStore.get(c.backImgId);
+        }
+        const payload = { schemaVersion: 3, collections: state.collections, decks: state.decks, cards: cardsOut };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = `flashcard-3-mat-3cap-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click(); URL.revokeObjectURL(a.href); showToast('Đã xuất file JSON 3 cấp!');
+      };
+
+      let importMode = 'merge';
+      $('btnImpMerge').onclick = () => { importMode = 'merge'; $('inpJsonFile').value = ''; $('inpJsonFile').click(); };
+      $('btnImpReplace').onclick = () => { importMode = 'replace'; $('inpJsonFile').value = ''; $('inpJsonFile').click(); };
+      $('inpJsonFile').onchange = e => {
+        const f = e.target.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = async () => {
+          try {
+            const p = JSON.parse(rd.result);
+            let cols = [], dks = [], cds = [];
+            if (p.schemaVersion === 3 && Array.isArray(p.collections)) { cols = p.collections; dks = p.decks || []; cds = p.cards || []; }
+            else if (Array.isArray(p.decks)) { const mig = migrateLegacyToV3(p); cols = mig.collections; cols[0].name = 'Tập thẻ đã nhập'; dks = mig.decks; cds = mig.cards; }
+            else throw new Error('bad');
+            for (const c of cds) {
+              if (c.frontImgData) { const id = c.frontImgId || uid('img'); await ImageStore.put(id, c.frontImgData); c.frontImgId = id; delete c.frontImgData; }
+              if (c.backImgData) { const id = c.backImgId || uid('img'); await ImageStore.put(id, c.backImgData); c.backImgId = id; delete c.backImgData; }
+            }
+            if (importMode === 'replace') { state.collections = cols; state.decks = dks; state.cards = cds; }
+            else {
+              const colIds = new Set(state.collections.map(x => x.id)), deckIds = new Set(state.decks.map(x => x.id)), cardIds = new Set(state.cards.map(x => x.id));
+              cols.forEach(x => { if (!colIds.has(x.id)) state.collections.push(x); });
+              dks.forEach(x => { if (!deckIds.has(x.id)) state.decks.push(x); });
+              cds.forEach(x => { if (!cardIds.has(x.id)) state.cards.push(x); });
+            }
+            ensureValidSelection(); saveState(true); await ImageStore.gcImages(getUsedImageIds());
+            render(); closeSubModal(); showToast(`Đã nhập JSON (${importMode === 'replace' ? 'Ghi đè' : 'Hợp nhất'})!`);
+          } catch (err) { showToast('File JSON không hợp lệ!'); }
+        };
+        rd.readAsText(f);
+      };
+    }
+
+    // ==================== FIREBASE AUTH (GMAIL) & CLOUD FIRESTORE SYNC (LAZY COMPAT) ====================
+    let fbApp = null, fbAuth = null, fbDb = null, appId = 'default-app-id';
+    let fbLoadPromise = null, fbActiveProjectKey = '';
+    let syncTimer = null, unsubMeta = null;
+
+    function resolveFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        } catch (err) {}
+      }
+      try {
+        const custom = safeGetStorage(CUSTOM_FB_KEY);
+        if (custom) return JSON.parse(custom);
+      } catch (err) {}
+      return null;
+    }
+
+    function loadExternalScript(url) {
+      return new Promise((resolve, reject) => {
+        const existing = document.querySelector('script[data-fb-src="' + url + '"]');
+        if (existing) {
+          if (existing.dataset.loaded === '1') return resolve();
+          existing.addEventListener('load', () => resolve());
+          existing.addEventListener('error', () => reject(new Error('Không tải được Firebase SDK.')));
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = url;
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.dataset.fbSrc = url;
+        s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+        s.onerror = () => reject(new Error('Không tải được Firebase SDK (kiểm tra mạng hoặc CSP).'));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function loadFirebaseCompatSdk() {
+      if (window.firebase && window.firebase.auth && window.firebase.firestore) return window.firebase;
+      if (fbLoadPromise) return fbLoadPromise;
+      const base = 'https:' + '/' + '/www.gstatic.com/firebasejs/11.6.1/';
+      fbLoadPromise = (async () => {
+        await loadExternalScript(base + 'firebase-app-compat.js');
+        await loadExternalScript(base + 'firebase-auth-compat.js');
+        await loadExternalScript(base + 'firebase-firestore-compat.js');
+        if (!window.firebase || !window.firebase.auth || !window.firebase.firestore) {
+          throw new Error('Firebase SDK chưa sẵn sàng.');
+        }
+        return window.firebase;
+      })().catch(err => {
+        fbLoadPromise = null;
+        throw err;
+      });
+      return fbLoadPromise;
+    }
+
+    function userRootPath() {
+      const parts = ['artifacts', appId, 'users', state.user.uid];
+      for (let i = 0; i < arguments.length; i++) parts.push(arguments[i]);
+      return parts.join('/');
+    }
+    function userDocRef() { return fbDb.doc(userRootPath.apply(null, arguments)); }
+    function userColRef() { return fbDb.collection(userRootPath.apply(null, arguments)); }
+
+    function setSyncState(status, msg = '') {
+      state.syncStatus = status;
+      state.syncErrorMsg = msg;
+      updateAccountHeaderUI();
+    }
+
+    async function ensureFirebaseReady() {
+      appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+      const cfg = resolveFirebaseConfig();
+      if (!cfg) {
+        setSyncState('guest');
+        return false;
+      }
+      const cfgKey = (cfg.projectId || 'default') + '|' + (cfg.apiKey || '');
+      if (fbApp && fbAuth && fbDb && fbActiveProjectKey === cfgKey) return true;
+      try {
+        const fb = await loadFirebaseCompatSdk();
+        const appName = 'fc3m_' + (cfg.projectId || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
+        if (unsubMeta) { unsubMeta(); unsubMeta = null; }
+        const existingApp = fb.apps.find(a => a.name === appName);
+        fbApp = existingApp || fb.initializeApp(cfg, appName);
+        fbAuth = fbApp.auth();
+        fbDb = fbApp.firestore();
+        fbActiveProjectKey = cfgKey;
+        const boundAuth = fbAuth;
+        boundAuth.onAuthStateChanged(user => {
+          if (fbAuth !== boundAuth) return;
+          state.user = user || null;
+          if (user) {
+            updateAccountHeaderUI();
+            attachRealtimeListener();
+            if (!state.lastSyncedAt) smartFirstSignInSync();
+            else setSyncState('synced');
+          } else {
+            if (unsubMeta) { unsubMeta(); unsubMeta = null; }
+            setSyncState('guest');
+          }
+        });
+        return true;
+      } catch (err) {
+        setSyncState('error', err.message || 'Lỗi khởi tạo Firebase');
+        return false;
+      }
+    }
+
+    async function writeChunkedPayload(colName, id, strData, extra = {}) {
+      if (strData.length <= CHUNK_LIMIT) {
+        await userDocRef(colName, id).set(Object.assign({ id }, extra, {
+          data: strData, chunkCount: 0, updatedAt: Date.now()
+        }));
+      } else {
+        const chunkCount = Math.ceil(strData.length / CHUNK_LIMIT);
+        const chunkCol = colName === 'drafts' ? 'draftChunks' : 'imageChunks';
+        for (let i = 0; i < chunkCount; i++) {
+          await userDocRef(chunkCol, `${id}_${i}`).set({
+            parentId: id, idx: i, data: strData.slice(i * CHUNK_LIMIT, (i + 1) * CHUNK_LIMIT)
+          });
+        }
+        await userDocRef(colName, id).set(Object.assign({ id }, extra, {
+          data: '', chunkCount, updatedAt: Date.now()
+        }));
+      }
+    }
+
+    async function readChunkedPayload(colName, docData) {
+      if (!docData) return '';
+      if (!docData.chunkCount) return docData.data || '';
+      const chunkCol = colName === 'drafts' ? 'draftChunks' : 'imageChunks';
+      let out = '';
+      for (let i = 0; i < docData.chunkCount; i++) {
+        const snap = await userDocRef(chunkCol, `${docData.id}_${i}`).get();
+        if (snap.exists) out += (snap.data().data || '');
+      }
+      return out;
+    }
+
+    async function pushAllToCloud() {
+      if (!fbDb || !state.user) return false;
+      setSyncState('syncing');
+      try {
+        const now = Date.now();
+        for (const col of state.collections) {
+          await userDocRef('collections', col.id).set(Object.assign({}, col, { updatedAt: col.updatedAt || now }));
+        }
+        for (const dk of state.decks) {
+          await userDocRef('decks', dk.id).set(Object.assign({}, dk, { updatedAt: dk.updatedAt || now }));
+        }
+        const imgIds = new Set();
+        for (const c of state.cards) {
+          const cardDoc = {
+            id: c.id, deckId: c.deckId, front: c.front || '', back: c.back || '',
+            frontNote: c.frontNote || '', backNote: c.backNote || '',
+            frontImgId: c.frontImgId || null, backImgId: c.backImgId || null,
+            status: c.status || 'new', sm2: c.sm2 || { reps: 0, interval: 0, ease: 2.5, due: now },
+            hasDraft: !!(c.draftStrokes && c.draftStrokes.length),
+            draftUpdatedAt: c.draftUpdatedAt || 0,
+            createdAt: c.createdAt || now, updatedAt: c.updatedAt || now
+          };
+          await userDocRef('cards', c.id).set(cardDoc);
+          if (c.draftStrokes && c.draftStrokes.length) {
+            await writeChunkedPayload('drafts', c.id, JSON.stringify(c.draftStrokes), { draftUpdatedAt: c.draftUpdatedAt || now });
+          }
+          if (c.frontImgId) imgIds.add(c.frontImgId);
+          if (c.backImgId) imgIds.add(c.backImgId);
+        }
+        for (const imgId of imgIds) {
+          const url = await ImageStore.get(imgId);
+          if (url) await writeChunkedPayload('images', imgId, url);
+        }
+        await userDocRef('meta', 'syncState').set({
+          schemaVersion: 3, lastSyncedAt: now, deviceId: state.deviceId,
+          tombstones: state.tombstones || {},
+          settings: {
+            theme: state.theme, paper: state.paper,
+            pressureEnabled: state.pressureEnabled, ttsRate: state.ttsRate, streak: state.streak
+          }
+        });
+        state.lastSyncedAt = now;
+        state.pendingSync = false;
+        setSyncState('synced');
+        saveState(false);
+        return true;
+      } catch (err) {
+        state.pendingSync = true;
+        setSyncState('error', err.message || 'Lỗi đẩy dữ liệu');
+        return false;
+      }
+    }
+
+    async function fetchCloudBundle() {
+      if (!fbDb || !state.user) return null;
+      const [metaSnap, colSnap, deckSnap, cardSnap, draftSnap, imgSnap] = await Promise.all([
+        userDocRef('meta', 'syncState').get(),
+        userColRef('collections').get(),
+        userColRef('decks').get(),
+        userColRef('cards').get(),
+        userColRef('drafts').get(),
+        userColRef('images').get()
+      ]);
+      const collections = colSnap.docs.map(d => d.data());
+      const decks = deckSnap.docs.map(d => d.data());
+      const cards = cardSnap.docs.map(d => d.data());
+      const draftsMap = new Map();
+      for (const d of draftSnap.docs) {
+        const raw = await readChunkedPayload('drafts', d.data());
+        try { draftsMap.set(d.id, JSON.parse(raw || '[]')); } catch (err) {}
+      }
+      for (const c of cards) c.draftStrokes = draftsMap.get(c.id) || [];
+      const imagesMap = new Map();
+      for (const d of imgSnap.docs) {
+        const url = await readChunkedPayload('images', d.data());
+        if (url) imagesMap.set(d.id, url);
+      }
+      return {
+        meta: metaSnap.exists ? metaSnap.data() : null,
+        collections, decks, cards, imagesMap
+      };
+    }
+
+    async function applyCloudBundle(bundle, mode = 'replace') {
+      state.isApplyingRemote = true;
+      try {
+        for (const [id, url] of bundle.imagesMap.entries()) await ImageStore.put(id, url);
+        const tombs = Object.assign({}, state.tombstones || {}, (bundle.meta && bundle.meta.tombstones) || {});
+
+        if (mode === 'replace') {
+          state.collections = bundle.collections.filter(x => !tombs[x.id]);
+          state.decks = bundle.decks.filter(x => !tombs[x.id]);
+          state.cards = bundle.cards.filter(x => !tombs[x.id]);
+          state.tombstones = tombs;
+        } else {
+          // Smart Merge: Last-Write-Wins theo updatedAt + tôn trọng tombstones
+          const mergeList = (localArr, remoteArr) => {
+            const m = new Map();
+            localArr.forEach(x => { if (!tombs[x.id] || (x.updatedAt || 0) > tombs[x.id]) m.set(x.id, x); });
+            remoteArr.forEach(r => {
+              if (tombs[r.id] && (r.updatedAt || 0) <= tombs[r.id]) return;
+              const l = m.get(r.id);
+              if (!l || (r.updatedAt || 0) >= (l.updatedAt || 0)) m.set(r.id, r);
+            });
+            return Array.from(m.values());
+          };
+          state.collections = mergeList(state.collections, bundle.collections);
+          state.decks = mergeList(state.decks, bundle.decks);
+          state.cards = mergeList(state.cards, bundle.cards);
+          state.tombstones = tombs;
+        }
+
+        if (bundle.meta && bundle.meta.settings) {
+          const s = bundle.meta.settings;
+          if (typeof s.streak === 'number') state.streak = Math.max(state.streak, s.streak);
+        }
+        state.lastSyncedAt = Date.now();
+        state.pendingSync = false;
+        ensureValidSelection();
+        saveState(false);
+        render();
+      } finally {
+        state.isApplyingRemote = false;
+      }
+    }
+
+    async function smartFirstSignInSync() {
+      setSyncState('syncing');
+      try {
+        const bundle = await fetchCloudBundle();
+        const cloudEmpty = !bundle || (!bundle.collections.length && !bundle.decks.length && !bundle.cards.length);
+        if (cloudEmpty) {
+          await pushAllToCloud();
+          showToast('Đã đồng bộ dữ liệu hiện tại lên Gmail!');
+          return;
+        }
+        if (!state.hasUserEdited) {
+          await applyCloudBundle(bundle, 'replace');
+          setSyncState('synced');
+          showToast('Đã tải dữ liệu học tập từ Gmail về máy!');
+          return;
+        }
+        // Cả 2 đều có dữ liệu riêng -> Hộp thoại 3 lựa chọn
+        setSyncState('synced');
+        openSubModal('Phát hiện dữ liệu trên cả Máy & Đám mây');
+        $('subModalBody').innerHTML = `
+          <div class="info-banner">Máy này và tài khoản Gmail của bạn đều có dữ liệu riêng. Hãy chọn cách đồng bộ:</div>
+          <div class="sync-stats-grid">
+            <div class="sync-stat-box"><strong>${state.cards.length}</strong><span>Thẻ trên máy</span></div>
+            <div class="sync-stat-box"><strong>${bundle.cards.length}</strong><span>Thẻ Đám mây</span></div>
+            <div class="sync-stat-box"><strong>${bundle.collections.length}</strong><span>Tập Đám mây</span></div>
+          </div>
+          <button id="mSmartMerge" class="btn-primary" style="width:100%;">✨ Gộp thông minh cả 2 (Khuyên dùng)</button>
+          <button id="mUseCloud" class="btn-secondary" style="width:100%;">⬇ Chỉ giữ dữ liệu Đám mây</button>
+          <button id="mOverwriteCloud" class="btn-secondary" style="width:100%; color:var(--forgot);">⬆ Ghi đè Đám mây bằng dữ liệu Máy này</button>
+        `;
+        $('mSmartMerge').onclick = async () => {
+          closeSubModal(); setSyncState('syncing');
+          await applyCloudBundle(bundle, 'merge');
+          await pushAllToCloud();
+          showToast('Đã gộp thông minh & đồng bộ lên Gmail!');
+        };
+        $('mUseCloud').onclick = async () => {
+          closeSubModal(); setSyncState('syncing');
+          await applyCloudBundle(bundle, 'replace');
+          setSyncState('synced');
+          showToast('Đã tải toàn bộ dữ liệu từ Đám mây!');
+        };
+        $('mOverwriteCloud').onclick = async () => {
+          closeSubModal();
+          await pushAllToCloud();
+          showToast('Đã ghi đè Đám mây bằng dữ liệu máy này!');
+        };
+      } catch (err) {
+        setSyncState('error', err.message);
+        showToast('Không thể đồng bộ: ' + (err.message || 'Lỗi mạng'));
+      }
+    }
+
+    function attachRealtimeListener() {
+      if (unsubMeta) { unsubMeta(); unsubMeta = null; }
+      if (!fbDb || !state.user) return;
+      unsubMeta = userDocRef('meta', 'syncState').onSnapshot(async snap => {
+        if (!snap.exists) return;
+        const m = snap.data();
+        if (m && m.deviceId && m.deviceId !== state.deviceId && (m.lastSyncedAt || 0) > state.lastSyncedAt && state.autoSync) {
+          const bundle = await fetchCloudBundle();
+          if (bundle) {
+            await applyCloudBundle(bundle, 'merge');
+            setSyncState('synced');
+            showToast('☁ Đã cập nhật dữ liệu từ thiết bị khác');
+          }
+        }
+      }, () => {});
+    }
+
+    window.__scheduleCloudSync = () => {
+      if (!fbDb || !state.user || !state.autoSync) return;
+      state.pendingSync = true;
+      updateAccountHeaderUI();
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => { pushAllToCloud(); }, 1500);
+    };
+
+    window.addEventListener('online', () => {
+      if (state.user && state.autoSync && state.pendingSync) pushAllToCloud();
+    });
+
+    window.__initFirebaseCloud = () => {
+      ensureFirebaseReady();
+    };
+
+    window.__renderAccountModal = () => {
+      const cfg = resolveFirebaseConfig();
+      openSubModal('Tài khoản Gmail & Đồng bộ Đám mây');
+
+      if (!state.user) {
+        $('subModalBody').innerHTML = `
+          ${!cfg
+            ? `<div class="warn-banner">Chưa phát hiện cấu hình Firebase trong môi trường này (vd: mở trực tiếp tệp ngoại tuyến). Ứng dụng vẫn hoạt động offline đầy đủ! Bạn có thể dán cấu hình riêng bên dưới khi tự host.</div>`
+            : `<div class="info-banner">Đăng nhập bằng Gmail để đồng bộ toàn bộ <strong>Tập thẻ, Bộ thẻ, Thẻ, Ảnh &amp; Bản nháp S Pen</strong> giữa điện thoại, tablet và PC. Dữ liệu trên máy luôn được giữ an toàn.</div>`}
+          <button id="btnGoogleSignIn" class="google-btn" ${!cfg ? 'disabled' : ''}>
+            <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>
+            Đăng nhập bằng Gmail (Google)
+          </button>
+          <button id="btnGoogleRedirect" class="btn-secondary" style="width:100%; font-size:11.5px;" ${!cfg ? 'disabled' : ''}>Dùng đăng nhập chuyển hướng (nếu bị chặn popup)</button>
+
+          <details class="adv-box">
+            <summary>Email &amp; Mật khẩu (dự phòng khi WebView chặn Google)</summary>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+              <div class="field"><input id="emInp" type="email" placeholder="Email của bạn..." /></div>
+              <div class="field"><input id="pwInp" type="password" placeholder="Mật khẩu (≥ 6 ký tự)" /></div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button id="btnEmLogin" class="btn-primary" style="flex:1;" ${!cfg ? 'disabled' : ''}>Đăng nhập</button>
+                <button id="btnEmReg" class="btn-secondary" style="flex:1;" ${!cfg ? 'disabled' : ''}>Đăng ký</button>
+                <button id="btnEmReset" class="btn-secondary" ${!cfg ? 'disabled' : ''}>Quên MK</button>
+              </div>
+            </div>
+          </details>
+
+          <details class="adv-box">
+            <summary>Cấu hình máy chủ riêng (khi tự host bên ngoài)</summary>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+              <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+                Dán JSON <code>firebaseConfig</code> nếu bạn tự host file HTML trên Netlify/GitHub Pages.<br/>
+                Security Rules gợi ý: <code>allow read, write: if request.auth != null && request.auth.uid == uid;</code>
+              </div>
+              <textarea id="customFbInp" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' style="min-height:66px; font-family:monospace; font-size:11px;">${escapeHtml(safeGetStorage(CUSTOM_FB_KEY) || '')}</textarea>
+              <div style="display:flex; gap:6px;">
+                <button id="btnSaveFbCfg" class="btn-primary" style="flex:1;">Lưu &amp; Kết nối</button>
+                <button id="btnClearFbCfg" class="btn-secondary">Xóa</button>
+              </div>
+            </div>
+          </details>
+        `;
+
+        if ($('btnGoogleSignIn')) $('btnGoogleSignIn').onclick = async () => {
+          const ok = await ensureFirebaseReady();
+          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
+          try { await fbAuth.signInWithPopup(new window.firebase.auth.GoogleAuthProvider()); closeSubModal(); }
+          catch (err) { showToast('Popup bị chặn hoặc lỗi: ' + (err.code || err.message)); }
+        };
+        if ($('btnGoogleRedirect')) $('btnGoogleRedirect').onclick = async () => {
+          const ok = await ensureFirebaseReady();
+          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
+          try { await fbAuth.signInWithRedirect(new window.firebase.auth.GoogleAuthProvider()); }
+          catch (err) { showToast('Lỗi chuyển hướng: ' + (err.code || err.message)); }
+        };
+        if ($('btnEmLogin')) $('btnEmLogin').onclick = async () => {
+          const ok = await ensureFirebaseReady();
+          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
+          try { await fbAuth.signInWithEmailAndPassword($('emInp').value.trim(), $('pwInp').value); closeSubModal(); }
+          catch (err) { showToast('Đăng nhập thất bại: ' + (err.code || err.message)); }
+        };
+        if ($('btnEmReg')) $('btnEmReg').onclick = async () => {
+          const ok = await ensureFirebaseReady();
+          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
+          try { await fbAuth.createUserWithEmailAndPassword($('emInp').value.trim(), $('pwInp').value); closeSubModal(); }
+          catch (err) { showToast('Đăng ký thất bại: ' + (err.code || err.message)); }
+        };
+        if ($('btnEmReset')) $('btnEmReset').onclick = async () => {
+          const em = $('emInp').value.trim(); if (!em) return showToast('Hãy nhập email trước!');
+          const ok = await ensureFirebaseReady();
+          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
+          try { await fbAuth.sendPasswordResetEmail(em); showToast('Đã gửi email đặt lại mật khẩu!'); }
+          catch (err) { showToast('Lỗi gửi email: ' + (err.code || err.message)); }
+        };
+        $('btnSaveFbCfg').onclick = async () => {
+          try {
+            const raw = $('customFbInp').value.trim();
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object' || !parsed.apiKey || !parsed.projectId) {
+              return showToast('firebaseConfig cần có apiKey và projectId!');
+            }
+            safeSetStorage(CUSTOM_FB_KEY, raw);
+            const ok = await ensureFirebaseReady();
+            showToast(ok ? 'Đã kết nối Firebase! Bạn có thể đăng nhập Gmail.' : 'Đã lưu cấu hình nhưng chưa kết nối được.');
+            window.__renderAccountModal();
+          } catch (err) { showToast('JSON firebaseConfig không hợp lệ!'); }
+        };
+        $('btnClearFbCfg').onclick = () => {
+          safeRemoveStorage(CUSTOM_FB_KEY);
+          if (unsubMeta) { unsubMeta(); unsubMeta = null; }
+          fbApp = null; fbAuth = null; fbDb = null; fbActiveProjectKey = '';
+          state.user = null;
+          setSyncState('guest');
+          showToast('Đã xóa cấu hình riêng');
+          window.__renderAccountModal();
+        };
+        return;
+      }
+
+      // ĐÃ ĐĂNG NHẬP
+      const draftCount = state.cards.filter(c => c.draftStrokes && c.draftStrokes.length).length;
+      const imgCount = getUsedImageIds().size;
+      const ch = (state.user.displayName || state.user.email || 'U').trim()[0].toUpperCase();
+      $('subModalBody').innerHTML = `
+        <div class="profile-card">
+          <div class="profile-avatar">
+            ${state.user.photoURL ? `<img src="${escapeHtml(state.user.photoURL)}" alt="Avatar" referrerpolicy="no-referrer" />` : escapeHtml(ch)}
+          </div>
+          <div style="min-width:0; flex:1;">
+            <div style="font-size:14.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(state.user.displayName || 'Người dùng')}</div>
+            <div style="font-size:11.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(state.user.email || '')}</div>
+            <span class="stat-badge ok" style="margin-top:4px; display:inline-block;">✓ Đã kết nối đồng bộ đa thiết bị</span>
+          </div>
+        </div>
+        <div class="sync-stats-grid">
+          <div class="sync-stat-box"><strong>${state.collections.length}</strong><span>Tập thẻ</span></div>
+          <div class="sync-stat-box"><strong>${state.decks.length}</strong><span>Bộ thẻ</span></div>
+          <div class="sync-stat-box"><strong>${state.cards.length}</strong><span>Thẻ</span></div>
+          <div class="sync-stat-box"><strong>${imgCount}</strong><span>Ảnh đính kèm</span></div>
+          <div class="sync-stat-box"><strong>${draftCount}</strong><span>Bản nháp S Pen</span></div>
+          <div class="sync-stat-box"><strong style="font-size:11px;">${escapeHtml(state.deviceId.slice(-6))}</strong><span>Mã thiết bị</span></div>
+        </div>
+        <div class="setting-row">
+          <div><strong>Tự động đồng bộ (Auto-Sync)</strong><small>Lần cuối: ${formatTime(state.lastSyncedAt)}</small></div>
+          <button id="btnToggleAutoSync" class="btn-secondary">${state.autoSync ? 'BẬT' : 'TẮT'}</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="btnSyncNow" class="btn-primary" style="flex:1;">↻ Đồng bộ ngay</button>
+          <button id="btnPushAll" class="btn-secondary" style="flex:1;">⬆ Đẩy lên</button>
+          <button id="btnPullAll" class="btn-secondary" style="flex:1;">⬇ Tải về</button>
+        </div>
+        ${state.syncErrorMsg ? `<div class="warn-banner">Lỗi gần nhất: ${escapeHtml(state.syncErrorMsg)}</div>` : ''}
+        <button id="btnSignOut" class="btn-danger" style="width:100%;">Đăng xuất</button>
+      `;
+      $('btnToggleAutoSync').onclick = () => { state.autoSync = !state.autoSync; saveState(false); window.__renderAccountModal(); };
+      $('btnSyncNow').onclick = async () => { await smartFirstSignInSync(); window.__renderAccountModal(); };
+      $('btnPushAll').onclick = async () => { const ok = await pushAllToCloud(); showToast(ok ? 'Đã đẩy toàn bộ lên Đám mây!' : 'Lỗi đẩy dữ liệu'); window.__renderAccountModal(); };
+      $('btnPullAll').onclick = async () => {
+        setSyncState('syncing');
+        const b = await fetchCloudBundle();
+        if (b) { await applyCloudBundle(b, 'replace'); setSyncState('synced'); showToast('Đã tải dữ liệu từ Đám mây!'); }
+        else setSyncState('error');
+        window.__renderAccountModal();
+      };
+      $('btnSignOut').onclick = () => {
+        openSubModal('Đăng xuất tài khoản?');
+        $('subModalBody').innerHTML = `<div style="font-size:13px; line-height:1.5;">Bạn muốn giữ lại dữ liệu học tập trên thiết bị này để dùng offline, hay xóa sạch cho riêng tư?</div>`;
+        $('subModalFooter').style.display = 'flex';
+        $('subModalFooter').innerHTML = `
+          <button class="btn-secondary" id="soCancel">Hủy</button>
+          <button class="btn-primary" id="soKeep">Giữ dữ liệu &amp; Đăng xuất</button>
+          <button class="btn-danger" id="soWipe">Xóa cục bộ &amp; Đăng xuất</button>
+        `;
+        $('soCancel').onclick = () => window.__renderAccountModal();
+        $('soKeep').onclick = async () => {
+          if (fbAuth) await fbAuth.signOut();
+          state.user = null; setSyncState('guest'); closeSubModal(); showToast('Đã đăng xuất (giữ dữ liệu trên máy)');
+        };
+        $('soWipe').onclick = async () => {
+          if (fbAuth) await fbAuth.signOut();
+          state.user = null;
+          safeRemoveStorage(STORAGE_KEY);
+          await ImageStore.clearAll();
+          const seed = createSeedData(); Object.assign(state, seed);
+          state.activeCollectionId = state.collections[0].id; state.activeDeckId = state.decks[0].id;
+          state.lastSyncedAt = 0; state.hasUserEdited = false;
+          setSyncState('guest'); render(); closeSubModal(); showToast('Đã đăng xuất & xóa dữ liệu cục bộ');
+        };
+      };
+    };
+
+    if ('ResizeObserver' in window) new ResizeObserver(() => resizeDraftCanvases()).observe(canvasWrap);
+    else window.addEventListener('resize', resizeDraftCanvases);
+
+    mountDraftModule();
+    loadState();
+  </script>
+</body>
+</html>
