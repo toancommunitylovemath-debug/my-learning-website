@@ -1414,16 +1414,15 @@
 
   <script>
     /*************************************************************************
-     * FLASHCARD 3 MẶT – S PEN | SCHEMA v3 + FIREBASE GMAIL & CLOUD SYNC
+     * FLASHCARD 3 MẶT – S PEN | SCHEMA v3 + SUPABASE AUTH & CLOUD SYNC
      * Offline-first • IndexedDB ImageStore • Unified Gesture Engine
      *************************************************************************/
     const STORAGE_KEY = 'fc3m_spen_v3_hierarchy';
-    const CUSTOM_FB_KEY = 'fc3m_custom_firebase_cfg';
+    const CUSTOM_SB_KEY = 'fc3m_custom_supabase_cfg';
     const DEVICE_ID_KEY = 'fc3m_device_id';
     const LEGACY_KEYS = ['fc3m_spen_v7', 'fc3m_spen_v6', 'fc3m_spen_v5'];
     const IMG_DB_NAME = 'flashcard3mat_img_db';
     const IMG_STORE_NAME = 'images';
-    const CHUNK_LIMIT = 580000; // < 600KB để luôn an toàn dưới giới hạn 1MB Firestore
     const $ = id => document.getElementById(id);
 
     const EMOJI_CHOICES = ['🩺', '🌏', '📐', '📚', '🧠', '🧪', '💻', '🎯', '⚡', '🏥', '📝', '🎓', '🔬', '🌟'];
@@ -1858,8 +1857,8 @@
       ensureValidSelection();
       updateAccountHeaderUI();
       render();
-      // Khởi tạo Firebase Cloud Sync (tự bỏ qua an toàn nếu chạy ngoại tuyến chưa có config)
-      if (typeof window.__initFirebaseCloud === 'function') window.__initFirebaseCloud();
+      // Khởi tạo Supabase Cloud Sync (tự bỏ qua an toàn nếu chạy ngoại tuyến chưa có config)
+      if (typeof window.__initSupabaseCloud === 'function') window.__initSupabaseCloud();
     }
 
     function saveState(markEdited = true) {
@@ -1885,10 +1884,10 @@
         streak: state.streak
       }));
       if (!savedOk) {
-        showToast('Không thể lưu localStorage (đầy hoặc bị chặn) — hãy xuất JSON sao lưu!', false, 3500);
+        showToast('Bộ nhớ trình duyệt gần đầy, hãy sao lưu JSON hoặc đồng bộ đám mây!');
       }
-      if (markEdited && !state.isApplyingRemote && state.user && state.autoSync) {
-        if (typeof window.__scheduleCloudSync === 'function') window.__scheduleCloudSync();
+      if (markEdited && !state.isApplyingRemote && typeof window.__scheduleCloudSync === 'function') {
+        window.__scheduleCloudSync();
       }
     }
 
@@ -2949,13 +2948,13 @@
     $('btnCloseSub').onclick = closeSubModal;
     $('subModalBackdrop').onclick = e => { if (e.target === $('subModalBackdrop')) closeSubModal(); };
 
-    // TÀI KHOẢN GMAIL & ĐỒNG BỘ ĐÁM MÂY
+    // TÀI KHOẢN GMAIL & ĐỒNG BỘ ĐÁM MÂY (SUPABASE)
     function openAccountModal() {
       if (typeof window.__renderAccountModal === 'function') {
         window.__renderAccountModal();
       } else {
         openSubModal('Tài khoản Gmail & Đồng bộ');
-        $('subModalBody').innerHTML = `<div class="warn-banner">Đang tải mô-đun Firebase Auth &amp; Firestore... Vui lòng thử lại sau giây lát (hoặc kiểm tra kết nối mạng).</div>`;
+        $('subModalBody').innerHTML = `<div class="warn-banner">Đang tải mô-đun Supabase Auth &amp; Database... Vui lòng thử lại sau giây lát (hoặc kiểm tra kết nối mạng).</div>`;
       }
     }
 
@@ -3365,70 +3364,221 @@
       };
     }
 
-    // ==================== FIREBASE AUTH (GMAIL) & CLOUD FIRESTORE SYNC (LAZY COMPAT) ====================
-    let fbApp = null, fbAuth = null, fbDb = null, appId = 'default-app-id';
-    let fbLoadPromise = null, fbActiveProjectKey = '';
-    let syncTimer = null, unsubMeta = null;
+    // ==================== SUPABASE AUTH (GMAIL), POSTGRES & REALTIME SYNC (LAZY LOAD) ====================
+    let sbClient = null, sbLoadPromise = null, sbActiveCfgKey = '';
+    let syncTimer = null, sbRealtimeChannel = null;
+    let syncInFlight = false, queuedPush = false, initialSyncUid = null;
 
-    function resolveFirebaseConfig() {
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+    // Script SQL idempotent khởi tạo bảng, Row Level Security (RLS) và Realtime cho Supabase
+    const SUPABASE_SQL_SCHEMA = [
+      '-- Chạy 1 lần trong Supabase > SQL Editor (an toàn khi chạy lại)',
+      'create table if not exists public.fc_collections (',
+      '  user_id uuid not null references auth.users(id) on delete cascade,',
+      '  id text not null,',
+      '  name text not null,',
+      "  icon text default '📚',",
+      "  color text default '#38bdf8',",
+      "  description text default '',",
+      '  created_at bigint default 0,',
+      '  updated_at bigint default 0,',
+      '  primary key (user_id, id)',
+      ');',
+      '',
+      'create table if not exists public.fc_decks (',
+      '  user_id uuid not null references auth.users(id) on delete cascade,',
+      '  id text not null,',
+      '  collection_id text not null,',
+      '  name text not null,',
+      "  description text default '',",
+      "  lang text default 'vi-VN',",
+      '  created_at bigint default 0,',
+      '  updated_at bigint default 0,',
+      '  primary key (user_id, id)',
+      ');',
+      '',
+      'create table if not exists public.fc_cards (',
+      '  user_id uuid not null references auth.users(id) on delete cascade,',
+      '  id text not null,',
+      '  deck_id text not null,',
+      "  front text default '',",
+      "  back text default '',",
+      "  front_note text default '',",
+      "  back_note text default '',",
+      '  front_img_id text,',
+      '  back_img_id text,',
+      "  draft_strokes jsonb default '[]'::jsonb,",
+      '  draft_updated_at bigint default 0,',
+      "  status text default 'new',",
+      "  sm2 jsonb default '{}'::jsonb,",
+      '  created_at bigint default 0,',
+      '  updated_at bigint default 0,',
+      '  primary key (user_id, id)',
+      ');',
+      '',
+      'create table if not exists public.fc_images (',
+      '  user_id uuid not null references auth.users(id) on delete cascade,',
+      '  id text not null,',
+      '  data_url text not null,',
+      '  updated_at bigint default 0,',
+      '  primary key (user_id, id)',
+      ');',
+      '',
+      'create table if not exists public.fc_sync_meta (',
+      '  user_id uuid primary key references auth.users(id) on delete cascade,',
+      '  schema_version int default 3,',
+      '  last_synced_at bigint default 0,',
+      '  device_id text,',
+      "  tombstones jsonb default '{}'::jsonb,",
+      "  settings jsonb default '{}'::jsonb",
+      ');',
+      '',
+      'alter table public.fc_collections enable row level security;',
+      'alter table public.fc_decks enable row level security;',
+      'alter table public.fc_cards enable row level security;',
+      'alter table public.fc_images enable row level security;',
+      'alter table public.fc_sync_meta enable row level security;',
+      '',
+      'drop policy if exists "fc_collections_own" on public.fc_collections;',
+      'create policy "fc_collections_own" on public.fc_collections for all using (auth.uid() = user_id) with check (auth.uid() = user_id);',
+      '',
+      'drop policy if exists "fc_decks_own" on public.fc_decks;',
+      'create policy "fc_decks_own" on public.fc_decks for all using (auth.uid() = user_id) with check (auth.uid() = user_id);',
+      '',
+      'drop policy if exists "fc_cards_own" on public.fc_cards;',
+      'create policy "fc_cards_own" on public.fc_cards for all using (auth.uid() = user_id) with check (auth.uid() = user_id);',
+      '',
+      'drop policy if exists "fc_images_own" on public.fc_images;',
+      'create policy "fc_images_own" on public.fc_images for all using (auth.uid() = user_id) with check (auth.uid() = user_id);',
+      '',
+      'drop policy if exists "fc_sync_meta_own" on public.fc_sync_meta;',
+      'create policy "fc_sync_meta_own" on public.fc_sync_meta for all using (auth.uid() = user_id) with check (auth.uid() = user_id);',
+      '',
+      'do $$',
+      'begin',
+      '  alter publication supabase_realtime add table public.fc_sync_meta;',
+      'exception when duplicate_object then',
+      '  null;',
+      'end $$;'
+    ].join('\n');
+
+    // Sao chép văn bản tương thích iframe (dùng document.execCommand)
+    function copyTextSafe(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function formatSupabaseError(err) {
+      const msg = (err && (err.message || err.error_description)) || String(err || 'Lỗi không xác định');
+      const code = (err && err.code) || '';
+      if (code === '42P01' || code === 'PGRST205' || msg.indexOf('Could not find the table') !== -1) {
+        return 'Chưa tạo bảng trên Supabase — hãy sao chép & chạy SQL khởi tạo trong mục Cấu hình.';
+      }
+      if (msg.indexOf('Invalid login credentials') !== -1) return 'Sai email hoặc mật khẩu.';
+      if (msg.indexOf('User already registered') !== -1) return 'Email này đã được đăng ký.';
+      if (msg.indexOf('provider is not enabled') !== -1) return 'Chưa bật Google Provider trong Supabase (Authentication → Providers → Google).';
+      if (msg.indexOf('row-level security') !== -1) return 'Lỗi quyền RLS — vui lòng chạy lại SQL khởi tạo chính sách bảo mật.';
+      return msg;
+    }
+
+    function resolveSupabaseConfig() {
+      // Hỗ trợ cấu hình toàn cục khi tự deploy hoặc lưu từ giao diện
+      if (typeof window.__supabase_config !== 'undefined' && window.__supabase_config) {
         try {
-          return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          const g = typeof window.__supabase_config === 'string'
+            ? JSON.parse(window.__supabase_config)
+            : window.__supabase_config;
+          if (g && g.url && g.anonKey) {
+            return { url: String(g.url).trim().replace(/\/+$/, ''), anonKey: String(g.anonKey).trim() };
+          }
         } catch (err) {}
       }
+      if (window.__SUPABASE_URL__ && window.__SUPABASE_ANON_KEY__) {
+        return {
+          url: String(window.__SUPABASE_URL__).trim().replace(/\/+$/, ''),
+          anonKey: String(window.__SUPABASE_ANON_KEY__).trim()
+        };
+      }
       try {
-        const custom = safeGetStorage(CUSTOM_FB_KEY);
-        if (custom) return JSON.parse(custom);
+        const raw = safeGetStorage(CUSTOM_SB_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.url && parsed.anonKey) {
+            return {
+              url: String(parsed.url).trim().replace(/\/+$/, ''),
+              anonKey: String(parsed.anonKey).trim()
+            };
+          }
+        }
       } catch (err) {}
       return null;
     }
 
     function loadExternalScript(url) {
       return new Promise((resolve, reject) => {
-        const existing = document.querySelector('script[data-fb-src="' + url + '"]');
+        const existing = document.querySelector('script[data-sb-src="' + url + '"]');
         if (existing) {
           if (existing.dataset.loaded === '1') return resolve();
           existing.addEventListener('load', () => resolve());
-          existing.addEventListener('error', () => reject(new Error('Không tải được Firebase SDK.')));
+          existing.addEventListener('error', () => reject(new Error('Không tải được Supabase SDK.')));
           return;
         }
         const s = document.createElement('script');
         s.src = url;
         s.async = true;
         s.crossOrigin = 'anonymous';
-        s.dataset.fbSrc = url;
+        s.dataset.sbSrc = url;
         s.onload = () => { s.dataset.loaded = '1'; resolve(); };
-        s.onerror = () => reject(new Error('Không tải được Firebase SDK (kiểm tra mạng hoặc CSP).'));
+        s.onerror = () => reject(new Error('Không tải được Supabase SDK (kiểm tra mạng hoặc CSP).'));
         document.head.appendChild(s);
       });
     }
 
-    async function loadFirebaseCompatSdk() {
-      if (window.firebase && window.firebase.auth && window.firebase.firestore) return window.firebase;
-      if (fbLoadPromise) return fbLoadPromise;
-      const base = 'https:' + '/' + '/www.gstatic.com/firebasejs/11.6.1/';
-      fbLoadPromise = (async () => {
-        await loadExternalScript(base + 'firebase-app-compat.js');
-        await loadExternalScript(base + 'firebase-auth-compat.js');
-        await loadExternalScript(base + 'firebase-firestore-compat.js');
-        if (!window.firebase || !window.firebase.auth || !window.firebase.firestore) {
-          throw new Error('Firebase SDK chưa sẵn sàng.');
+    async function loadSupabaseSdk() {
+      if (window.supabase && typeof window.supabase.createClient === 'function') return window.supabase;
+      if (sbLoadPromise) return sbLoadPromise;
+      const sdkUrl = 'https:' + '/' + '/cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      sbLoadPromise = (async () => {
+        await loadExternalScript(sdkUrl);
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+          throw new Error('Supabase SDK chưa sẵn sàng.');
         }
-        return window.firebase;
+        return window.supabase;
       })().catch(err => {
-        fbLoadPromise = null;
+        sbLoadPromise = null;
         throw err;
       });
-      return fbLoadPromise;
+      return sbLoadPromise;
     }
 
-    function userRootPath() {
-      const parts = ['artifacts', appId, 'users', state.user.uid];
-      for (let i = 0; i < arguments.length; i++) parts.push(arguments[i]);
-      return parts.join('/');
+    function normalizeSbUser(sbUser) {
+      if (!sbUser) return null;
+      const meta = sbUser.user_metadata || {};
+      return {
+        uid: sbUser.id,
+        email: sbUser.email || '',
+        displayName: meta.full_name || meta.name || sbUser.email || 'Người dùng',
+        photoURL: meta.avatar_url || meta.picture || ''
+      };
     }
-    function userDocRef() { return fbDb.doc(userRootPath.apply(null, arguments)); }
-    function userColRef() { return fbDb.collection(userRootPath.apply(null, arguments)); }
+
+    function detachRealtimeChannel() {
+      if (sbRealtimeChannel && sbClient) {
+        try { sbClient.removeChannel(sbRealtimeChannel); } catch (err) {}
+      }
+      sbRealtimeChannel = null;
+    }
 
     function setSyncState(status, msg = '') {
       state.syncStatus = status;
@@ -3436,117 +3586,257 @@
       updateAccountHeaderUI();
     }
 
-    async function ensureFirebaseReady() {
-      appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-      const cfg = resolveFirebaseConfig();
+    function getOAuthRedirectUrl() {
+      if (window.location.origin && window.location.origin !== 'null') {
+        return window.location.origin + window.location.pathname;
+      }
+      return window.location.href.split('#')[0].split('?')[0];
+    }
+
+    // Kiểm tra thông báo lỗi OAuth nếu chuyển hướng Google trả về lỗi trên URL
+    function checkOAuthUrlError() {
+      try {
+        const search = window.location.search || '';
+        const hash = window.location.hash || '';
+        const combined = search + '&' + hash.replace(/^#/, '');
+        if (combined.indexOf('error_description=') !== -1) {
+          const m = combined.match(/error_description=([^&]+)/);
+          if (m && m[1]) {
+            const desc = decodeURIComponent(m[1].replace(/\+/g, ' '));
+            showToast('Lỗi đăng nhập Google: ' + desc, false, 5000);
+          }
+        }
+      } catch (err) {}
+    }
+
+    async function ensureSupabaseReady() {
+      const cfg = resolveSupabaseConfig();
       if (!cfg) {
         setSyncState('guest');
         return false;
       }
-      const cfgKey = (cfg.projectId || 'default') + '|' + (cfg.apiKey || '');
-      if (fbApp && fbAuth && fbDb && fbActiveProjectKey === cfgKey) return true;
+      const cfgKey = cfg.url + '|' + cfg.anonKey;
+      if (sbClient && sbActiveCfgKey === cfgKey) return true;
       try {
-        const fb = await loadFirebaseCompatSdk();
-        const appName = 'fc3m_' + (cfg.projectId || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
-        if (unsubMeta) { unsubMeta(); unsubMeta = null; }
-        const existingApp = fb.apps.find(a => a.name === appName);
-        fbApp = existingApp || fb.initializeApp(cfg, appName);
-        fbAuth = fbApp.auth();
-        fbDb = fbApp.firestore();
-        fbActiveProjectKey = cfgKey;
-        const boundAuth = fbAuth;
-        boundAuth.onAuthStateChanged(user => {
-          if (fbAuth !== boundAuth) return;
-          state.user = user || null;
-          if (user) {
+        const sb = await loadSupabaseSdk();
+        detachRealtimeChannel();
+        const client = sb.createClient(cfg.url, cfg.anonKey, {
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+          }
+        });
+        sbClient = client;
+        sbActiveCfgKey = cfgKey;
+        initialSyncUid = null;
+
+        client.auth.onAuthStateChange((event, session) => {
+          if (sbClient !== client) return;
+          const u = session && session.user ? normalizeSbUser(session.user) : null;
+          state.user = u;
+          if (u) {
             updateAccountHeaderUI();
+            if (event === 'TOKEN_REFRESHED') return;
             attachRealtimeListener();
-            if (!state.lastSyncedAt) smartFirstSignInSync();
-            else setSyncState('synced');
+            if (!state.lastSyncedAt && initialSyncUid !== u.uid) {
+              initialSyncUid = u.uid;
+              setTimeout(() => { smartFirstSignInSync(); }, 0);
+            } else {
+              setSyncState('synced');
+            }
           } else {
-            if (unsubMeta) { unsubMeta(); unsubMeta = null; }
+            detachRealtimeChannel();
+            initialSyncUid = null;
             setSyncState('guest');
           }
         });
         return true;
       } catch (err) {
-        setSyncState('error', err.message || 'Lỗi khởi tạo Firebase');
+        setSyncState('error', formatSupabaseError(err));
         return false;
       }
     }
 
-    async function writeChunkedPayload(colName, id, strData, extra = {}) {
-      if (strData.length <= CHUNK_LIMIT) {
-        await userDocRef(colName, id).set(Object.assign({ id }, extra, {
-          data: strData, chunkCount: 0, updatedAt: Date.now()
-        }));
-      } else {
-        const chunkCount = Math.ceil(strData.length / CHUNK_LIMIT);
-        const chunkCol = colName === 'drafts' ? 'draftChunks' : 'imageChunks';
-        for (let i = 0; i < chunkCount; i++) {
-          await userDocRef(chunkCol, `${id}_${i}`).set({
-            parentId: id, idx: i, data: strData.slice(i * CHUNK_LIMIT, (i + 1) * CHUNK_LIMIT)
-          });
-        }
-        await userDocRef(colName, id).set(Object.assign({ id }, extra, {
-          data: '', chunkCount, updatedAt: Date.now()
-        }));
-      }
+    // Chuyển đổi dữ liệu giữa cấu trúc App (camelCase) và bảng Postgres (snake_case)
+    function colToRow(c, uidVal, now) {
+      return {
+        user_id: uidVal,
+        id: c.id,
+        name: c.name || '',
+        icon: c.icon || '📚',
+        color: c.color || '#38bdf8',
+        description: c.description || '',
+        created_at: Number(c.createdAt) || now,
+        updated_at: Number(c.updatedAt) || now
+      };
+    }
+    function rowToCol(r) {
+      return {
+        id: r.id,
+        name: r.name || '',
+        icon: r.icon || '📚',
+        color: r.color || '#38bdf8',
+        description: r.description || '',
+        createdAt: Number(r.created_at) || 0,
+        updatedAt: Number(r.updated_at) || 0
+      };
+    }
+    function deckToRow(d, uidVal, now) {
+      return {
+        user_id: uidVal,
+        id: d.id,
+        collection_id: d.collectionId,
+        name: d.name || '',
+        description: d.description || '',
+        lang: d.lang || 'vi-VN',
+        created_at: Number(d.createdAt) || now,
+        updated_at: Number(d.updatedAt) || now
+      };
+    }
+    function rowToDeck(r) {
+      return {
+        id: r.id,
+        collectionId: r.collection_id,
+        name: r.name || '',
+        description: r.description || '',
+        lang: r.lang || 'vi-VN',
+        createdAt: Number(r.created_at) || 0,
+        updatedAt: Number(r.updated_at) || 0
+      };
+    }
+    function cardToRow(c, uidVal, now) {
+      return {
+        user_id: uidVal,
+        id: c.id,
+        deck_id: c.deckId,
+        front: c.front || '',
+        back: c.back || '',
+        front_note: c.frontNote || '',
+        back_note: c.backNote || '',
+        front_img_id: c.frontImgId || null,
+        back_img_id: c.backImgId || null,
+        draft_strokes: Array.isArray(c.draftStrokes) ? c.draftStrokes : [],
+        draft_updated_at: Number(c.draftUpdatedAt) || 0,
+        status: c.status || 'new',
+        sm2: c.sm2 || { reps: 0, interval: 0, ease: 2.5, due: now },
+        created_at: Number(c.createdAt) || now,
+        updated_at: Number(c.updatedAt) || now
+      };
+    }
+    function rowToCard(r) {
+      const s = r.sm2 && typeof r.sm2 === 'object' ? r.sm2 : {};
+      return {
+        id: r.id,
+        deckId: r.deck_id,
+        front: r.front || '',
+        back: r.back || '',
+        frontNote: r.front_note || '',
+        backNote: r.back_note || '',
+        frontImgId: r.front_img_id || null,
+        backImgId: r.back_img_id || null,
+        draftStrokes: Array.isArray(r.draft_strokes) ? r.draft_strokes : [],
+        draftUpdatedAt: Number(r.draft_updated_at) || 0,
+        status: r.status || 'new',
+        sm2: {
+          reps: Number(s.reps) || 0,
+          interval: Number(s.interval) || 0,
+          ease: Number(s.ease) || 2.5,
+          due: Number(s.due) || Date.now()
+        },
+        createdAt: Number(r.created_at) || 0,
+        updatedAt: Number(r.updated_at) || 0
+      };
     }
 
-    async function readChunkedPayload(colName, docData) {
-      if (!docData) return '';
-      if (!docData.chunkCount) return docData.data || '';
-      const chunkCol = colName === 'drafts' ? 'draftChunks' : 'imageChunks';
-      let out = '';
-      for (let i = 0; i < docData.chunkCount; i++) {
-        const snap = await userDocRef(chunkCol, `${docData.id}_${i}`).get();
-        if (snap.exists) out += (snap.data().data || '');
+    async function deleteTombstonedIds(tableName, uidVal, ids) {
+      if (!ids || !ids.length) return;
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100);
+        const res = await sbClient.from(tableName).delete().eq('user_id', uidVal).in('id', batch);
+        if (res.error) throw res.error;
       }
-      return out;
     }
 
     async function pushAllToCloud() {
-      if (!fbDb || !state.user) return false;
+      if (!sbClient || !state.user) return false;
+      if (syncInFlight) { queuedPush = true; return false; }
+      syncInFlight = true;
       setSyncState('syncing');
       try {
+        const uidVal = state.user.uid;
         const now = Date.now();
-        for (const col of state.collections) {
-          await userDocRef('collections', col.id).set(Object.assign({}, col, { updatedAt: col.updatedAt || now }));
+        const tombs = state.tombstones || {};
+
+        // 1. Upsert hàng loạt Tập thẻ, Bộ thẻ và Thẻ (kèm nét vẽ S Pen dạng JSONB)
+        const colRows = state.collections.map(c => colToRow(c, uidVal, now));
+        const deckRows = state.decks.map(d => deckToRow(d, uidVal, now));
+        const cardRows = state.cards.map(c => cardToRow(c, uidVal, now));
+
+        if (colRows.length) {
+          const r = await sbClient.from('fc_collections').upsert(colRows, { onConflict: 'user_id,id' });
+          if (r.error) throw r.error;
         }
-        for (const dk of state.decks) {
-          await userDocRef('decks', dk.id).set(Object.assign({}, dk, { updatedAt: dk.updatedAt || now }));
+        if (deckRows.length) {
+          const r = await sbClient.from('fc_decks').upsert(deckRows, { onConflict: 'user_id,id' });
+          if (r.error) throw r.error;
         }
-        const imgIds = new Set();
-        for (const c of state.cards) {
-          const cardDoc = {
-            id: c.id, deckId: c.deckId, front: c.front || '', back: c.back || '',
-            frontNote: c.frontNote || '', backNote: c.backNote || '',
-            frontImgId: c.frontImgId || null, backImgId: c.backImgId || null,
-            status: c.status || 'new', sm2: c.sm2 || { reps: 0, interval: 0, ease: 2.5, due: now },
-            hasDraft: !!(c.draftStrokes && c.draftStrokes.length),
-            draftUpdatedAt: c.draftUpdatedAt || 0,
-            createdAt: c.createdAt || now, updatedAt: c.updatedAt || now
-          };
-          await userDocRef('cards', c.id).set(cardDoc);
-          if (c.draftStrokes && c.draftStrokes.length) {
-            await writeChunkedPayload('drafts', c.id, JSON.stringify(c.draftStrokes), { draftUpdatedAt: c.draftUpdatedAt || now });
+        if (cardRows.length) {
+          for (let i = 0; i < cardRows.length; i += 50) {
+            const r = await sbClient.from('fc_cards').upsert(cardRows.slice(i, i + 50), { onConflict: 'user_id,id' });
+            if (r.error) throw r.error;
           }
-          if (c.frontImgId) imgIds.add(c.frontImgId);
-          if (c.backImgId) imgIds.add(c.backImgId);
         }
-        for (const imgId of imgIds) {
-          const url = await ImageStore.get(imgId);
-          if (url) await writeChunkedPayload('images', imgId, url);
+
+        // 2. Xóa các ID đã có tombstone trên bảng tương ứng (giữ DB gọn nhẹ)
+        const activeIds = new Set();
+        state.collections.forEach(x => activeIds.add(x.id));
+        state.decks.forEach(x => activeIds.add(x.id));
+        state.cards.forEach(x => activeIds.add(x.id));
+        const staleIds = Object.keys(tombs).filter(id => !activeIds.has(id));
+        if (staleIds.length) {
+          await deleteTombstonedIds('fc_cards', uidVal, staleIds);
+          await deleteTombstonedIds('fc_decks', uidVal, staleIds);
+          await deleteTombstonedIds('fc_collections', uidVal, staleIds);
         }
-        await userDocRef('meta', 'syncState').set({
-          schemaVersion: 3, lastSyncedAt: now, deviceId: state.deviceId,
-          tombstones: state.tombstones || {},
+
+        // 3. Chỉ tải lên những ảnh CHƯA có sẵn trên Supabase (tránh gửi lại ảnh cũ mỗi lần auto-sync)
+        const imgIds = getUsedImageIds();
+        if (imgIds.size) {
+          const existRes = await sbClient.from('fc_images').select('id').eq('user_id', uidVal);
+          if (existRes.error) throw existRes.error;
+          const existingImgSet = new Set((existRes.data || []).map(x => x.id));
+          for (const imgId of imgIds) {
+            if (existingImgSet.has(imgId)) continue;
+            const url = await ImageStore.get(imgId);
+            if (!url) continue;
+            const ir = await sbClient.from('fc_images').upsert({
+              user_id: uidVal,
+              id: imgId,
+              data_url: url,
+              updated_at: now
+            }, { onConflict: 'user_id,id' });
+            if (ir.error) throw ir.error;
+          }
+        }
+
+        // 4. Cập nhật fc_sync_meta sau cùng để Realtime thông báo các thiết bị khác
+        const metaRes = await sbClient.from('fc_sync_meta').upsert({
+          user_id: uidVal,
+          schema_version: 3,
+          last_synced_at: now,
+          device_id: state.deviceId,
+          tombstones: tombs,
           settings: {
-            theme: state.theme, paper: state.paper,
-            pressureEnabled: state.pressureEnabled, ttsRate: state.ttsRate, streak: state.streak
+            theme: state.theme,
+            paper: state.paper,
+            pressureEnabled: state.pressureEnabled,
+            ttsRate: state.ttsRate,
+            streak: state.streak
           }
-        });
+        }, { onConflict: 'user_id' });
+        if (metaRes.error) throw metaRes.error;
+
         state.lastSyncedAt = now;
         state.pendingSync = false;
         setSyncState('synced');
@@ -3554,38 +3844,48 @@
         return true;
       } catch (err) {
         state.pendingSync = true;
-        setSyncState('error', err.message || 'Lỗi đẩy dữ liệu');
+        setSyncState('error', formatSupabaseError(err));
         return false;
+      } finally {
+        syncInFlight = false;
+        if (queuedPush) {
+          queuedPush = false;
+          if (typeof window.__scheduleCloudSync === 'function') window.__scheduleCloudSync();
+        }
       }
     }
 
     async function fetchCloudBundle() {
-      if (!fbDb || !state.user) return null;
-      const [metaSnap, colSnap, deckSnap, cardSnap, draftSnap, imgSnap] = await Promise.all([
-        userDocRef('meta', 'syncState').get(),
-        userColRef('collections').get(),
-        userColRef('decks').get(),
-        userColRef('cards').get(),
-        userColRef('drafts').get(),
-        userColRef('images').get()
+      if (!sbClient || !state.user) return null;
+      const uidVal = state.user.uid;
+      const [metaRes, colRes, deckRes, cardRes, imgRes] = await Promise.all([
+        sbClient.from('fc_sync_meta').select('*').eq('user_id', uidVal).maybeSingle(),
+        sbClient.from('fc_collections').select('*').eq('user_id', uidVal),
+        sbClient.from('fc_decks').select('*').eq('user_id', uidVal),
+        sbClient.from('fc_cards').select('*').eq('user_id', uidVal),
+        sbClient.from('fc_images').select('id, data_url').eq('user_id', uidVal)
       ]);
-      const collections = colSnap.docs.map(d => d.data());
-      const decks = deckSnap.docs.map(d => d.data());
-      const cards = cardSnap.docs.map(d => d.data());
-      const draftsMap = new Map();
-      for (const d of draftSnap.docs) {
-        const raw = await readChunkedPayload('drafts', d.data());
-        try { draftsMap.set(d.id, JSON.parse(raw || '[]')); } catch (err) {}
-      }
-      for (const c of cards) c.draftStrokes = draftsMap.get(c.id) || [];
+      if (metaRes.error) throw metaRes.error;
+      if (colRes.error) throw colRes.error;
+      if (deckRes.error) throw deckRes.error;
+      if (cardRes.error) throw cardRes.error;
+      if (imgRes.error) throw imgRes.error;
+
       const imagesMap = new Map();
-      for (const d of imgSnap.docs) {
-        const url = await readChunkedPayload('images', d.data());
-        if (url) imagesMap.set(d.id, url);
-      }
+      (imgRes.data || []).forEach(r => { if (r && r.id && r.data_url) imagesMap.set(r.id, r.data_url); });
+
       return {
-        meta: metaSnap.exists ? metaSnap.data() : null,
-        collections, decks, cards, imagesMap
+        meta: metaRes.data ? {
+          schemaVersion: metaRes.data.schema_version || 3,
+          lastSyncedAt: Number(metaRes.data.last_synced_at) || 0,
+          deviceId: metaRes.data.device_id || '',
+          tombstones: metaRes.data.tombstones || {},
+          settings: metaRes.data.settings || {}
+        } : null,
+        collections: (colRes.data || []).map(rowToCol),
+        decks: (deckRes.data || []).map(rowToDeck),
+        cards: (cardRes.data || []).map(rowToCard),
+        imagesMap
       };
     }
 
@@ -3633,77 +3933,94 @@
     }
 
     async function smartFirstSignInSync() {
+      if (!sbClient || !state.user || syncInFlight) return;
       setSyncState('syncing');
       try {
         const bundle = await fetchCloudBundle();
         const cloudEmpty = !bundle || (!bundle.collections.length && !bundle.decks.length && !bundle.cards.length);
         if (cloudEmpty) {
-          await pushAllToCloud();
-          showToast('Đã đồng bộ dữ liệu hiện tại lên Gmail!');
+          const ok = await pushAllToCloud();
+          if (ok) showToast('Đã đồng bộ dữ liệu hiện tại lên Supabase!');
           return;
         }
         if (!state.hasUserEdited) {
           await applyCloudBundle(bundle, 'replace');
           setSyncState('synced');
-          showToast('Đã tải dữ liệu học tập từ Gmail về máy!');
+          showToast('Đã tải dữ liệu học tập từ Supabase về máy!');
           return;
         }
         // Cả 2 đều có dữ liệu riêng -> Hộp thoại 3 lựa chọn
         setSyncState('synced');
-        openSubModal('Phát hiện dữ liệu trên cả Máy & Đám mây');
+        openSubModal('Phát hiện dữ liệu trên cả Máy & Supabase');
         $('subModalBody').innerHTML = `
-          <div class="info-banner">Máy này và tài khoản Gmail của bạn đều có dữ liệu riêng. Hãy chọn cách đồng bộ:</div>
+          <div class="info-banner">Máy này và tài khoản Supabase của bạn đều có dữ liệu riêng. Hãy chọn cách đồng bộ:</div>
           <div class="sync-stats-grid">
             <div class="sync-stat-box"><strong>${state.cards.length}</strong><span>Thẻ trên máy</span></div>
-            <div class="sync-stat-box"><strong>${bundle.cards.length}</strong><span>Thẻ Đám mây</span></div>
-            <div class="sync-stat-box"><strong>${bundle.collections.length}</strong><span>Tập Đám mây</span></div>
+            <div class="sync-stat-box"><strong>${bundle.cards.length}</strong><span>Thẻ Supabase</span></div>
+            <div class="sync-stat-box"><strong>${bundle.collections.length}</strong><span>Tập Supabase</span></div>
           </div>
           <button id="mSmartMerge" class="btn-primary" style="width:100%;">✨ Gộp thông minh cả 2 (Khuyên dùng)</button>
-          <button id="mUseCloud" class="btn-secondary" style="width:100%;">⬇ Chỉ giữ dữ liệu Đám mây</button>
-          <button id="mOverwriteCloud" class="btn-secondary" style="width:100%; color:var(--forgot);">⬆ Ghi đè Đám mây bằng dữ liệu Máy này</button>
+          <button id="mUseCloud" class="btn-secondary" style="width:100%;">⬇ Chỉ giữ dữ liệu Supabase</button>
+          <button id="mOverwriteCloud" class="btn-secondary" style="width:100%; color:var(--forgot);">⬆ Ghi đè Supabase bằng dữ liệu Máy này</button>
         `;
         $('mSmartMerge').onclick = async () => {
           closeSubModal(); setSyncState('syncing');
           await applyCloudBundle(bundle, 'merge');
-          await pushAllToCloud();
-          showToast('Đã gộp thông minh & đồng bộ lên Gmail!');
+          const ok = await pushAllToCloud();
+          if (ok) showToast('Đã gộp thông minh & đồng bộ lên Supabase!');
         };
         $('mUseCloud').onclick = async () => {
           closeSubModal(); setSyncState('syncing');
           await applyCloudBundle(bundle, 'replace');
           setSyncState('synced');
-          showToast('Đã tải toàn bộ dữ liệu từ Đám mây!');
+          showToast('Đã tải toàn bộ dữ liệu từ Supabase!');
         };
         $('mOverwriteCloud').onclick = async () => {
           closeSubModal();
-          await pushAllToCloud();
-          showToast('Đã ghi đè Đám mây bằng dữ liệu máy này!');
+          const ok = await pushAllToCloud();
+          if (ok) showToast('Đã ghi đè Supabase bằng dữ liệu máy này!');
         };
       } catch (err) {
-        setSyncState('error', err.message);
-        showToast('Không thể đồng bộ: ' + (err.message || 'Lỗi mạng'));
+        const msg = formatSupabaseError(err);
+        setSyncState('error', msg);
+        showToast('Không thể đồng bộ: ' + msg, false, 4800);
       }
     }
 
     function attachRealtimeListener() {
-      if (unsubMeta) { unsubMeta(); unsubMeta = null; }
-      if (!fbDb || !state.user) return;
-      unsubMeta = userDocRef('meta', 'syncState').onSnapshot(async snap => {
-        if (!snap.exists) return;
-        const m = snap.data();
-        if (m && m.deviceId && m.deviceId !== state.deviceId && (m.lastSyncedAt || 0) > state.lastSyncedAt && state.autoSync) {
-          const bundle = await fetchCloudBundle();
-          if (bundle) {
-            await applyCloudBundle(bundle, 'merge');
-            setSyncState('synced');
-            showToast('☁ Đã cập nhật dữ liệu từ thiết bị khác');
+      detachRealtimeChannel();
+      if (!sbClient || !state.user) return;
+      const uidVal = state.user.uid;
+      sbRealtimeChannel = sbClient
+        .channel('fc_sync_' + uidVal)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'fc_sync_meta',
+            filter: 'user_id=eq.' + uidVal
+          },
+          async payload => {
+            const m = payload && payload.new;
+            const remoteTs = m ? (Number(m.last_synced_at) || 0) : 0;
+            if (m && m.device_id && m.device_id !== state.deviceId && remoteTs > state.lastSyncedAt && state.autoSync && !syncInFlight) {
+              try {
+                const bundle = await fetchCloudBundle();
+                if (bundle) {
+                  await applyCloudBundle(bundle, 'merge');
+                  setSyncState('synced');
+                  showToast('☁ Đã cập nhật dữ liệu từ thiết bị khác');
+                }
+              } catch (err) {}
+            }
           }
-        }
-      }, () => {});
+        )
+        .subscribe();
     }
 
     window.__scheduleCloudSync = () => {
-      if (!fbDb || !state.user || !state.autoSync) return;
+      if (!sbClient || !state.user || !state.autoSync) return;
       state.pendingSync = true;
       updateAccountHeaderUI();
       clearTimeout(syncTimer);
@@ -3714,27 +4031,29 @@
       if (state.user && state.autoSync && state.pendingSync) pushAllToCloud();
     });
 
-    window.__initFirebaseCloud = () => {
-      ensureFirebaseReady();
+    window.__initSupabaseCloud = () => {
+      checkOAuthUrlError();
+      ensureSupabaseReady();
     };
 
     window.__renderAccountModal = () => {
-      const cfg = resolveFirebaseConfig();
-      openSubModal('Tài khoản Gmail & Đồng bộ Đám mây');
+      const cfg = resolveSupabaseConfig();
+      openSubModal('Tài khoản Gmail & Đồng bộ Supabase');
 
       if (!state.user) {
+        const savedUrl = cfg ? cfg.url : '';
+        const savedKey = cfg ? cfg.anonKey : '';
         $('subModalBody').innerHTML = `
           ${!cfg
-            ? `<div class="warn-banner">Chưa phát hiện cấu hình Firebase trong môi trường này (vd: mở trực tiếp tệp ngoại tuyến). Ứng dụng vẫn hoạt động offline đầy đủ! Bạn có thể dán cấu hình riêng bên dưới khi tự host.</div>`
-            : `<div class="info-banner">Đăng nhập bằng Gmail để đồng bộ toàn bộ <strong>Tập thẻ, Bộ thẻ, Thẻ, Ảnh &amp; Bản nháp S Pen</strong> giữa điện thoại, tablet và PC. Dữ liệu trên máy luôn được giữ an toàn.</div>`}
+            ? `<div class="warn-banner">Chưa có cấu hình Supabase (<strong>Project URL</strong> &amp; <strong>Anon Key</strong>). Ứng dụng vẫn chạy offline đầy đủ! Hãy mở mục <strong>Cấu hình Supabase</strong> bên dưới để kết nối.</div>`
+            : `<div class="info-banner">Đăng nhập bằng Gmail (Google OAuth trên Supabase) để đồng bộ <strong>Tập thẻ, Bộ thẻ, Thẻ, Ảnh &amp; Bản nháp S Pen</strong> đa thiết bị. Dữ liệu máy luôn được bảo vệ bằng RLS.</div>`}
           <button id="btnGoogleSignIn" class="google-btn" ${!cfg ? 'disabled' : ''}>
             <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.7-.4-3.9z"/></svg>
             Đăng nhập bằng Gmail (Google)
           </button>
-          <button id="btnGoogleRedirect" class="btn-secondary" style="width:100%; font-size:11.5px;" ${!cfg ? 'disabled' : ''}>Dùng đăng nhập chuyển hướng (nếu bị chặn popup)</button>
 
           <details class="adv-box">
-            <summary>Email &amp; Mật khẩu (dự phòng khi WebView chặn Google)</summary>
+            <summary>Email &amp; Mật khẩu (dự phòng khi WebView/file cục bộ chặn Google)</summary>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
               <div class="field"><input id="emInp" type="email" placeholder="Email của bạn..." /></div>
               <div class="field"><input id="pwInp" type="password" placeholder="Mật khẩu (≥ 6 ký tự)" /></div>
@@ -3746,74 +4065,107 @@
             </div>
           </details>
 
+          <details class="adv-box" ${!cfg ? 'open' : ''}>
+            <summary>Cấu hình Supabase (Project URL &amp; Anon Key)</summary>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+              <div style="font-size:11px; color:var(--text-muted); line-height:1.45;">
+                Lấy tại <strong>Supabase Dashboard → Settings → API</strong>.<br/>
+                Để dùng nút Gmail: bật <strong>Google</strong> tại <em>Authentication → Providers</em> và thêm URL trang web vào <em>Redirect URLs</em>.
+              </div>
+              <div class="field">
+                <label>Project URL</label>
+                <input id="sbUrlInp" type="url" placeholder="https://xxxxxxxx.supabase.co" value="${escapeHtml(savedUrl)}" style="font-family:monospace; font-size:11.5px;" />
+              </div>
+              <div class="field">
+                <label>Anon / Publishable Key</label>
+                <textarea id="sbKeyInp" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." style="min-height:58px; font-family:monospace; font-size:11px;">${escapeHtml(savedKey)}</textarea>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button id="btnSaveSbCfg" class="btn-primary" style="flex:1;">Lưu &amp; Kết nối</button>
+                <button id="btnClearSbCfg" class="btn-secondary">Xóa</button>
+              </div>
+            </div>
+          </details>
+
           <details class="adv-box">
-            <summary>Cấu hình máy chủ riêng (khi tự host bên ngoài)</summary>
+            <summary>SQL khởi tạo bảng &amp; bảo mật RLS (chạy 1 lần trên Supabase)</summary>
             <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
               <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
-                Dán JSON <code>firebaseConfig</code> nếu bạn tự host file HTML trên Netlify/GitHub Pages.<br/>
-                Security Rules gợi ý: <code>allow read, write: if request.auth != null && request.auth.uid == uid;</code>
+                Sao chép đoạn SQL dưới đây, dán vào <strong>Supabase → SQL Editor</strong> rồi nhấn <strong>Run</strong>.
               </div>
-              <textarea id="customFbInp" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' style="min-height:66px; font-family:monospace; font-size:11px;">${escapeHtml(safeGetStorage(CUSTOM_FB_KEY) || '')}</textarea>
-              <div style="display:flex; gap:6px;">
-                <button id="btnSaveFbCfg" class="btn-primary" style="flex:1;">Lưu &amp; Kết nối</button>
-                <button id="btnClearFbCfg" class="btn-secondary">Xóa</button>
+              <div class="field">
+                <textarea id="sbSqlBox" readonly style="min-height:120px; font-family:monospace; font-size:10.5px; white-space:pre; overflow:auto;">${escapeHtml(SUPABASE_SQL_SCHEMA)}</textarea>
               </div>
+              <button id="btnCopySql" class="btn-secondary" style="width:100%;">📋 Sao chép SQL</button>
             </div>
           </details>
         `;
 
         if ($('btnGoogleSignIn')) $('btnGoogleSignIn').onclick = async () => {
-          const ok = await ensureFirebaseReady();
-          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
-          try { await fbAuth.signInWithPopup(new window.firebase.auth.GoogleAuthProvider()); closeSubModal(); }
-          catch (err) { showToast('Popup bị chặn hoặc lỗi: ' + (err.code || err.message)); }
-        };
-        if ($('btnGoogleRedirect')) $('btnGoogleRedirect').onclick = async () => {
-          const ok = await ensureFirebaseReady();
-          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
-          try { await fbAuth.signInWithRedirect(new window.firebase.auth.GoogleAuthProvider()); }
-          catch (err) { showToast('Lỗi chuyển hướng: ' + (err.code || err.message)); }
+          if (window.location.protocol === 'file:') {
+            return showToast('Google OAuth cần chạy qua https:// hoặc http://localhost (hãy dùng Email/Mật khẩu khi mở file trực tiếp).', false, 5000);
+          }
+          const ok = await ensureSupabaseReady();
+          if (!ok || !sbClient) return showToast('Chưa kết nối được Supabase.');
+          const { error } = await sbClient.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: getOAuthRedirectUrl() }
+          });
+          if (error) showToast('Lỗi Google OAuth: ' + formatSupabaseError(error), false, 4800);
         };
         if ($('btnEmLogin')) $('btnEmLogin').onclick = async () => {
-          const ok = await ensureFirebaseReady();
-          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
-          try { await fbAuth.signInWithEmailAndPassword($('emInp').value.trim(), $('pwInp').value); closeSubModal(); }
-          catch (err) { showToast('Đăng nhập thất bại: ' + (err.code || err.message)); }
+          const email = $('emInp').value.trim(), password = $('pwInp').value;
+          if (!email || !password) return showToast('Nhập đầy đủ email và mật khẩu!');
+          const ok = await ensureSupabaseReady();
+          if (!ok || !sbClient) return showToast('Chưa kết nối được Supabase.');
+          const { error } = await sbClient.auth.signInWithPassword({ email, password });
+          if (error) showToast('Đăng nhập thất bại: ' + formatSupabaseError(error), false, 4500);
+          else closeSubModal();
         };
         if ($('btnEmReg')) $('btnEmReg').onclick = async () => {
-          const ok = await ensureFirebaseReady();
-          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
-          try { await fbAuth.createUserWithEmailAndPassword($('emInp').value.trim(), $('pwInp').value); closeSubModal(); }
-          catch (err) { showToast('Đăng ký thất bại: ' + (err.code || err.message)); }
+          const email = $('emInp').value.trim(), password = $('pwInp').value;
+          if (!email || password.length < 6) return showToast('Email hợp lệ và mật khẩu ≥ 6 ký tự!');
+          const ok = await ensureSupabaseReady();
+          if (!ok || !sbClient) return showToast('Chưa kết nối được Supabase.');
+          const { data, error } = await sbClient.auth.signUp({ email, password });
+          if (error) showToast('Đăng ký thất bại: ' + formatSupabaseError(error), false, 4500);
+          else if (data && data.session) closeSubModal();
+          else showToast('Đã đăng ký! Kiểm tra email để xác nhận (nếu Supabase bật Confirm Email).', false, 5000);
         };
         if ($('btnEmReset')) $('btnEmReset').onclick = async () => {
-          const em = $('emInp').value.trim(); if (!em) return showToast('Hãy nhập email trước!');
-          const ok = await ensureFirebaseReady();
-          if (!ok || !fbAuth) return showToast('Chưa kết nối được Firebase.');
-          try { await fbAuth.sendPasswordResetEmail(em); showToast('Đã gửi email đặt lại mật khẩu!'); }
-          catch (err) { showToast('Lỗi gửi email: ' + (err.code || err.message)); }
+          const email = $('emInp').value.trim(); if (!email) return showToast('Hãy nhập email trước!');
+          const ok = await ensureSupabaseReady();
+          if (!ok || !sbClient) return showToast('Chưa kết nối được Supabase.');
+          const { error } = await sbClient.auth.resetPasswordForEmail(email, { redirectTo: getOAuthRedirectUrl() });
+          if (error) showToast('Lỗi gửi email: ' + formatSupabaseError(error), false, 4500);
+          else showToast('Đã gửi email đặt lại mật khẩu!');
         };
-        $('btnSaveFbCfg').onclick = async () => {
-          try {
-            const raw = $('customFbInp').value.trim();
-            const parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== 'object' || !parsed.apiKey || !parsed.projectId) {
-              return showToast('firebaseConfig cần có apiKey và projectId!');
-            }
-            safeSetStorage(CUSTOM_FB_KEY, raw);
-            const ok = await ensureFirebaseReady();
-            showToast(ok ? 'Đã kết nối Firebase! Bạn có thể đăng nhập Gmail.' : 'Đã lưu cấu hình nhưng chưa kết nối được.');
-            window.__renderAccountModal();
-          } catch (err) { showToast('JSON firebaseConfig không hợp lệ!'); }
+        $('btnSaveSbCfg').onclick = async () => {
+          const url = $('sbUrlInp').value.trim().replace(/\/+$/, '');
+          const anonKey = $('sbKeyInp').value.trim();
+          if (!url || (url.indexOf('http://') !== 0 && url.indexOf('https://') !== 0)) {
+            return showToast('Project URL phải bắt đầu bằng https:// hoặc http://');
+          }
+          if (!anonKey || anonKey.length < 20) {
+            return showToast('Vui lòng nhập Anon / Publishable Key hợp lệ!');
+          }
+          safeSetStorage(CUSTOM_SB_KEY, JSON.stringify({ url, anonKey }));
+          const ok = await ensureSupabaseReady();
+          showToast(ok ? 'Đã kết nối Supabase! Bạn có thể đăng nhập Gmail.' : 'Đã lưu cấu hình nhưng chưa kết nối được.');
+          window.__renderAccountModal();
         };
-        $('btnClearFbCfg').onclick = () => {
-          safeRemoveStorage(CUSTOM_FB_KEY);
-          if (unsubMeta) { unsubMeta(); unsubMeta = null; }
-          fbApp = null; fbAuth = null; fbDb = null; fbActiveProjectKey = '';
+        $('btnClearSbCfg').onclick = () => {
+          safeRemoveStorage(CUSTOM_SB_KEY);
+          detachRealtimeChannel();
+          sbClient = null; sbActiveCfgKey = ''; initialSyncUid = null;
           state.user = null;
           setSyncState('guest');
-          showToast('Đã xóa cấu hình riêng');
+          showToast('Đã xóa cấu hình Supabase');
           window.__renderAccountModal();
+        };
+        $('btnCopySql').onclick = () => {
+          const ok = copyTextSafe(SUPABASE_SQL_SCHEMA);
+          showToast(ok ? 'Đã sao chép SQL! Dán vào Supabase → SQL Editor.' : 'Hãy bôi đen và copy SQL thủ công.');
         };
         return;
       }
@@ -3830,7 +4182,7 @@
           <div style="min-width:0; flex:1;">
             <div style="font-size:14.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(state.user.displayName || 'Người dùng')}</div>
             <div style="font-size:11.5px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(state.user.email || '')}</div>
-            <span class="stat-badge ok" style="margin-top:4px; display:inline-block;">✓ Đã kết nối đồng bộ đa thiết bị</span>
+            <span class="stat-badge ok" style="margin-top:4px; display:inline-block;">✓ Đã kết nối Supabase Sync</span>
           </div>
         </div>
         <div class="sync-stats-grid">
@@ -3855,12 +4207,27 @@
       `;
       $('btnToggleAutoSync').onclick = () => { state.autoSync = !state.autoSync; saveState(false); window.__renderAccountModal(); };
       $('btnSyncNow').onclick = async () => { await smartFirstSignInSync(); window.__renderAccountModal(); };
-      $('btnPushAll').onclick = async () => { const ok = await pushAllToCloud(); showToast(ok ? 'Đã đẩy toàn bộ lên Đám mây!' : 'Lỗi đẩy dữ liệu'); window.__renderAccountModal(); };
+      $('btnPushAll').onclick = async () => {
+        const ok = await pushAllToCloud();
+        showToast(ok ? 'Đã đẩy toàn bộ lên Supabase!' : ('Lỗi đẩy dữ liệu: ' + (state.syncErrorMsg || '')));
+        window.__renderAccountModal();
+      };
       $('btnPullAll').onclick = async () => {
         setSyncState('syncing');
-        const b = await fetchCloudBundle();
-        if (b) { await applyCloudBundle(b, 'replace'); setSyncState('synced'); showToast('Đã tải dữ liệu từ Đám mây!'); }
-        else setSyncState('error');
+        try {
+          const b = await fetchCloudBundle();
+          if (b) {
+            await applyCloudBundle(b, 'replace');
+            setSyncState('synced');
+            showToast('Đã tải dữ liệu từ Supabase!');
+          } else {
+            setSyncState('error', 'Không có dữ liệu trả về');
+          }
+        } catch (err) {
+          const msg = formatSupabaseError(err);
+          setSyncState('error', msg);
+          showToast('Lỗi tải dữ liệu: ' + msg, false, 4800);
+        }
         window.__renderAccountModal();
       };
       $('btnSignOut').onclick = () => {
@@ -3874,17 +4241,20 @@
         `;
         $('soCancel').onclick = () => window.__renderAccountModal();
         $('soKeep').onclick = async () => {
-          if (fbAuth) await fbAuth.signOut();
-          state.user = null; setSyncState('guest'); closeSubModal(); showToast('Đã đăng xuất (giữ dữ liệu trên máy)');
+          detachRealtimeChannel();
+          if (sbClient) await sbClient.auth.signOut();
+          initialSyncUid = null; state.user = null; setSyncState('guest');
+          closeSubModal(); showToast('Đã đăng xuất (giữ dữ liệu trên máy)');
         };
         $('soWipe').onclick = async () => {
-          if (fbAuth) await fbAuth.signOut();
-          state.user = null;
+          detachRealtimeChannel();
+          if (sbClient) await sbClient.auth.signOut();
+          initialSyncUid = null; state.user = null;
           safeRemoveStorage(STORAGE_KEY);
           await ImageStore.clearAll();
           const seed = createSeedData(); Object.assign(state, seed);
           state.activeCollectionId = state.collections[0].id; state.activeDeckId = state.decks[0].id;
-          state.lastSyncedAt = 0; state.hasUserEdited = false;
+          state.lastSyncedAt = 0; state.hasUserEdited = false; state.tombstones = {};
           setSyncState('guest'); render(); closeSubModal(); showToast('Đã đăng xuất & xóa dữ liệu cục bộ');
         };
       };
