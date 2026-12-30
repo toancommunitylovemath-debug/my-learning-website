@@ -834,6 +834,10 @@
       flex-direction: column;
       gap: 10px;
     }
+    /* Ngăn các phần tử trong modal bị co hẹp hoặc cắt mất trên màn hình điện thoại */
+    .modal-body > * {
+      flex-shrink: 0;
+    }
 
     .modal-footer {
       padding: 10px 14px;
@@ -990,6 +994,7 @@
     .google-btn {
       width: 100%;
       height: 44px;
+      flex-shrink: 0;
       border-radius: 12px;
       background: #ffffff;
       color: #0f172a;
@@ -1059,16 +1064,25 @@
       line-height: 1.45;
     }
     details.adv-box {
-      border: 1px solid var(--border-soft);
+      flex-shrink: 0;
+      border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 8px 10px;
+      padding: 9px 11px;
       background: var(--bg-elevated);
+    }
+    details.adv-box.sql-highlight {
+      border-color: var(--accent-border);
+      background: rgba(56, 189, 248, 0.06);
     }
     details.adv-box summary {
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
-      color: var(--text-muted);
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+    details.adv-box.sql-highlight summary {
+      color: var(--accent);
     }
 
     /* DROPZONE ẢNH */
@@ -3271,6 +3285,10 @@
           <button id="sAcc" class="btn-secondary">${state.user ? 'Quản lý' : 'Đăng nhập'}</button>
         </div>
         <div class="setting-row">
+          <div><strong>SQL khởi tạo Supabase</strong><small>Tạo 5 bảng, RLS &amp; Realtime (chạy 1 lần)</small></div>
+          <button id="sOpenSql" class="btn-secondary">Xem / Copy SQL</button>
+        </div>
+        <div class="setting-row">
           <div><strong>Giao diện</strong><small>Mặc định AMOLED Dark</small></div>
           <button id="sTheme" class="btn-secondary">${state.theme === 'dark' ? 'AMOLED Dark' : 'Light Mode'}</button>
         </div>
@@ -3310,6 +3328,7 @@
       `;
 
       $('sAcc').onclick = () => openAccountModal();
+      $('sOpenSql').onclick = () => openSqlModal();
       $('sTheme').onclick = () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); drawPaperBg(); redrawDraftCanvas(); saveState(false); openSettingsModal(); };
       $('sSplit').onclick = () => { state.splitView = !state.splitView; clearAllLocks(); mountDraftModule(); render(); openSettingsModal(); };
       $('sZen').onclick = () => { closeSubModal(); document.body.classList.add('zen-mode'); setTimeout(resizeDraftCanvases, 60); };
@@ -3461,8 +3480,14 @@
       'end $$;'
     ].join('\n');
 
-    // Sao chép văn bản tương thích iframe (dùng document.execCommand)
-    function copyTextSafe(text) {
+    // Sao chép văn bản: ưu tiên Clipboard API, fallback execCommand tương thích iframe/mobile
+    async function copyTextSafe(text) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (err) {}
+      }
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -3479,11 +3504,51 @@
       }
     }
 
+    function buildSqlSectionHtml(isOpen = false) {
+      return `
+        <details class="adv-box sql-highlight" id="sbSqlDetails" ${isOpen ? 'open' : ''}>
+          <summary>🗄️ SQL khởi tạo bảng &amp; bảo mật RLS (chạy 1 lần trên Supabase)</summary>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+            <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
+              Sao chép đoạn SQL dưới đây, dán vào <strong>Supabase → SQL Editor</strong> rồi nhấn <strong>Run</strong>.
+            </div>
+            <div class="field">
+              <textarea id="sbSqlBox" readonly style="min-height:130px; font-family:monospace; font-size:10.5px; white-space:pre; overflow:auto;">${escapeHtml(SUPABASE_SQL_SCHEMA)}</textarea>
+            </div>
+            <button id="btnCopySql" class="btn-primary" style="width:100%;">📋 Sao chép SQL</button>
+          </div>
+        </details>
+      `;
+    }
+
+    function bindSqlCopyButton() {
+      const copyHandler = async () => {
+        const ok = await copyTextSafe(SUPABASE_SQL_SCHEMA);
+        if (ok) {
+          showToast('Đã sao chép SQL! Dán vào Supabase → SQL Editor.');
+        } else {
+          const det = $('sbSqlDetails');
+          const box = $('sbSqlBox');
+          if (det) { det.open = true; det.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+          if (box) { box.focus(); box.select(); }
+          showToast('Đã bôi đen SQL — hãy nhấn Ctrl+C / Sao chép.');
+        }
+      };
+      if ($('btnCopySql')) $('btnCopySql').onclick = copyHandler;
+      if ($('btnCopySqlInline')) $('btnCopySqlInline').onclick = copyHandler;
+    }
+
+    function openSqlModal() {
+      openSubModal('SQL khởi tạo bảng Supabase');
+      $('subModalBody').innerHTML = buildSqlSectionHtml(true);
+      bindSqlCopyButton();
+    }
+
     function formatSupabaseError(err) {
       const msg = (err && (err.message || err.error_description)) || String(err || 'Lỗi không xác định');
       const code = (err && err.code) || '';
       if (code === '42P01' || code === 'PGRST205' || msg.indexOf('Could not find the table') !== -1) {
-        return 'Chưa tạo bảng trên Supabase — hãy sao chép & chạy SQL khởi tạo trong mục Cấu hình.';
+        return 'Chưa tạo bảng trên Supabase — hãy sao chép & chạy SQL khởi tạo ngay bên dưới.';
       }
       if (msg.indexOf('Invalid login credentials') !== -1) return 'Sai email hoặc mật khẩu.';
       if (msg.indexOf('User already registered') !== -1) return 'Email này đã được đăng ký.';
@@ -4038,6 +4103,10 @@
 
     window.__renderAccountModal = () => {
       const cfg = resolveSupabaseConfig();
+      const needSql = !!(state.syncErrorMsg && (
+        state.syncErrorMsg.indexOf('Chưa tạo bảng') !== -1 ||
+        state.syncErrorMsg.indexOf('RLS') !== -1
+      ));
       openSubModal('Tài khoản Gmail & Đồng bộ Supabase');
 
       if (!state.user) {
@@ -4084,21 +4153,11 @@
                 <button id="btnSaveSbCfg" class="btn-primary" style="flex:1;">Lưu &amp; Kết nối</button>
                 <button id="btnClearSbCfg" class="btn-secondary">Xóa</button>
               </div>
+              <button id="btnCopySqlInline" class="btn-secondary" style="width:100%; border-color:var(--accent-border); color:var(--accent);">📋 Sao chép nhanh SQL khởi tạo bảng</button>
             </div>
           </details>
 
-          <details class="adv-box">
-            <summary>SQL khởi tạo bảng &amp; bảo mật RLS (chạy 1 lần trên Supabase)</summary>
-            <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
-              <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">
-                Sao chép đoạn SQL dưới đây, dán vào <strong>Supabase → SQL Editor</strong> rồi nhấn <strong>Run</strong>.
-              </div>
-              <div class="field">
-                <textarea id="sbSqlBox" readonly style="min-height:120px; font-family:monospace; font-size:10.5px; white-space:pre; overflow:auto;">${escapeHtml(SUPABASE_SQL_SCHEMA)}</textarea>
-              </div>
-              <button id="btnCopySql" class="btn-secondary" style="width:100%;">📋 Sao chép SQL</button>
-            </div>
-          </details>
+          ${buildSqlSectionHtml(!cfg || needSql)}
         `;
 
         if ($('btnGoogleSignIn')) $('btnGoogleSignIn').onclick = async () => {
@@ -4163,10 +4222,7 @@
           showToast('Đã xóa cấu hình Supabase');
           window.__renderAccountModal();
         };
-        $('btnCopySql').onclick = () => {
-          const ok = copyTextSafe(SUPABASE_SQL_SCHEMA);
-          showToast(ok ? 'Đã sao chép SQL! Dán vào Supabase → SQL Editor.' : 'Hãy bôi đen và copy SQL thủ công.');
-        };
+        bindSqlCopyButton();
         return;
       }
 
@@ -4203,8 +4259,10 @@
           <button id="btnPullAll" class="btn-secondary" style="flex:1;">⬇ Tải về</button>
         </div>
         ${state.syncErrorMsg ? `<div class="warn-banner">Lỗi gần nhất: ${escapeHtml(state.syncErrorMsg)}</div>` : ''}
+        ${buildSqlSectionHtml(needSql)}
         <button id="btnSignOut" class="btn-danger" style="width:100%;">Đăng xuất</button>
       `;
+      bindSqlCopyButton();
       $('btnToggleAutoSync').onclick = () => { state.autoSync = !state.autoSync; saveState(false); window.__renderAccountModal(); };
       $('btnSyncNow').onclick = async () => { await smartFirstSignInSync(); window.__renderAccountModal(); };
       $('btnPushAll').onclick = async () => {
@@ -4242,20 +4300,22 @@
         $('soCancel').onclick = () => window.__renderAccountModal();
         $('soKeep').onclick = async () => {
           detachRealtimeChannel();
-          if (sbClient) await sbClient.auth.signOut();
+          try { if (sbClient) await sbClient.auth.signOut(); } catch (err) {}
           initialSyncUid = null; state.user = null; setSyncState('guest');
-          closeSubModal(); showToast('Đã đăng xuất (giữ dữ liệu trên máy)');
+          window.__renderAccountModal();
+          showToast('Đã đăng xuất (giữ dữ liệu trên máy)');
         };
         $('soWipe').onclick = async () => {
           detachRealtimeChannel();
-          if (sbClient) await sbClient.auth.signOut();
+          try { if (sbClient) await sbClient.auth.signOut(); } catch (err) {}
           initialSyncUid = null; state.user = null;
           safeRemoveStorage(STORAGE_KEY);
           await ImageStore.clearAll();
           const seed = createSeedData(); Object.assign(state, seed);
           state.activeCollectionId = state.collections[0].id; state.activeDeckId = state.decks[0].id;
           state.lastSyncedAt = 0; state.hasUserEdited = false; state.tombstones = {};
-          setSyncState('guest'); render(); closeSubModal(); showToast('Đã đăng xuất & xóa dữ liệu cục bộ');
+          setSyncState('guest'); render(); window.__renderAccountModal();
+          showToast('Đã đăng xuất & xóa dữ liệu cục bộ');
         };
       };
     };
